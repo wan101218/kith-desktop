@@ -2,7 +2,7 @@
 
 [![安卓端](https://img.shields.io/badge/安卓端-kith--android-2f81f7)](https://github.com/wan101218/kith-android)
 [![平台](https://img.shields.io/badge/platform-Windows%20x64-0078d6)](https://github.com/wan101218/kith-desktop)
-[![版本](https://img.shields.io/badge/version-0.2.0-amber)](https://github.com/wan101218/kith-desktop/releases)
+[![版本](https://img.shields.io/badge/version-1.2026.906.917-amber)](https://github.com/wan101218/kith-desktop/releases)
 [![许可](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 造一个社会，看它自己活起来。
