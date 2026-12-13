@@ -87,9 +87,9 @@ def _json_bytes(obj, pretty=False):
 
 
 def _looks_aigc(raw):
-    """轻探存档类型：顶层 schema=kith.aigc/1 即 AIGC 存档，其余按社会存档走。"""
+    """轻探存档类型：kith.aigc/1 与 kith.elements/1 都走 AIGC 仓储，其余按社会存档走。"""
     head = (raw or "").lstrip()[:400]
-    return head.startswith("{") and '"kith.aigc/1"' in head
+    return head.startswith("{") and ('"kith.aigc/1"' in head or '"kith.elements/1"' in head)
 
 
 def _disposition(fname):
@@ -637,9 +637,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _import_archive(self):
         raw = self._read_body().decode("utf-8", errors="replace")
-        # 存档格式自动区分：kith.aigc/1 走 AIGC 模式，其余按社会存档处理
+        # body 只能读一次；AIGC 分支复用已读到的 raw，不能再调用 _read_body
         if _looks_aigc(raw):
-            return self._aigc_import()
+            return self._aigc_import(raw)
         society = self.store.import_archive(raw)
         return self._send_json({"society": society})
 
@@ -1249,10 +1249,16 @@ class Handler(BaseHTTPRequestHandler):
         fname = "Kith-AIGC_" + _t.strftime("%Y%m%d_%H%M") + ".kith-aigc.json"
         self._send(200, raw.encode("utf-8"), "application/json; charset=utf-8", _disposition(fname))
 
-    def _aigc_import(self):
-        raw = self._read_body().decode("utf-8", errors="replace")
+    def _aigc_import(self, raw=None):
+        if raw is None:
+            raw = self._read_body().decode("utf-8", errors="replace")
         try:
-            r = aigc_mod.import_archive(_aigc, raw)
+            # 产物文件（kith.elements/1）只进元素库；整份 AIGC 存档走全量导入
+            head = raw.lstrip()[:400]
+            if head.startswith("{") and '"kith.elements/1"' in head:
+                r = aigc_mod.import_elements(_aigc, raw)
+            else:
+                r = aigc_mod.import_archive(_aigc, raw)
         except ValueError as e:
             return self._send_error_json(400, str(e))
         return self._send_json({"ok": True, **r})

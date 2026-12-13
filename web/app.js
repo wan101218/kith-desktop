@@ -261,8 +261,10 @@ async function HomeView() {
     try {
       const text = await f.text();
       const d = await apiPost("/api/import", text);
-      // /api/import 按存档 schema 自动分流：社会存档返回 society，AIGC 存档返回统计
-      toast(d.society ? `已导入「${d.society.name}」` : `已导入 AIGC 存档（${d.projects} 画布 · ${d.elements} 元素）`);
+      // /api/import 按 schema 分流：社会存档返回 society；AIGC 整份返回 projects+elements；产物只返回 elements
+      toast(d.society ? `已导入「${d.society.name}」`
+        : (d.projects === undefined ? `已导入产物（${d.elements} 个元素）`
+          : `已导入 AIGC 存档（${d.projects} 画布 · ${d.elements} 元素）`));
       loadHome();
     }
     catch (err) { toast(err.message, true); }
@@ -1988,7 +1990,7 @@ async function AigcCanvasView(pid) {
       <div class="aigc-palette">
         <div class="aigc-palette-t">节点</div>
         ${["prompt", "image", "video", "chat"].map(t => `<button class="aigc-pal-btn" data-t="${t}"><i style="background:${AIGC_META[t].color}">${ic(AIGC_META[t].icon, 13)}</i>${AIGC_META[t].label}</button>`).join("")}
-        <div class="aigc-palette-tip">连线：从右侧圆点拖到目标节点左侧圆点。<br>点击连线可删除。</div></div>
+        <div class="aigc-palette-tip">连线：从右侧圆点拖到目标节点，松手在目标附近即接上。<br>点击连线可删除。</div></div>
       <div class="aigc-viewport" id="aigc-vp">
         <div class="aigc-world" id="aigc-world">
           <svg class="aigc-wires" id="aigc-wires" width="6000" height="4000"></svg>
@@ -2061,6 +2063,7 @@ function aigcBindCanvas() {
   }, { passive: false });
   vp.addEventListener("pointerdown", e => {
     if (e.target.closest(".aigc-node") || e.target.closest(".port")) return;
+    e.preventDefault();
     A.drag = { kind: "pan", sx: e.clientX, sy: e.clientY, ox: A.view.x, oy: A.view.y };
     try { vp.setPointerCapture(e.pointerId); } catch (err) { }
   });
@@ -2086,16 +2089,27 @@ function aigcBindCanvas() {
   vp.addEventListener("pointerup", e => {
     if (!A.drag) return;
     if (A.drag.kind === "wire") {
-      const t = document.elementFromPoint(e.clientX, e.clientY);
-      const portEl = t && t.closest(".port.in");
-      if (portEl) {
-        const toNode = portEl.closest(".aigc-node").dataset.nid;
-        const toPort = portEl.dataset.port;
-        if (toNode !== A.drag.from) {
-          A.doc.links = A.doc.links.filter(l => !(l.to === toNode && l.toPort === toPort));
-          A.doc.links.push({ id: aigcUid("lk"), from: A.drag.from, fromPort: A.drag.fromPort, to: toNode, toPort });
-          aigcQueueSave();
+      $("#aigc-vp").classList.remove("wire-dragging");
+      /* 松手不再依赖 elementFromPoint（容易被节点内文字挡住），改按几何距离
+         找最近的输入口：把指针换算成画布世界坐标，半径 34 内算命中 */
+      const rect = vp.getBoundingClientRect();
+      const wx = (e.clientX - rect.left - A.view.x) / A.view.z;
+      const wy = (e.clientY - rect.top - A.view.y) / A.view.z;
+      const TH2 = 34 * 34;
+      let best = null, bd = TH2;
+      for (const n of A.doc.nodes) {
+        if (n.id === A.drag.from) continue;
+        const ins = (AIGC_PORTS[n.type] || {}).ins || [];
+        for (const p of ins) {
+          const pos = aigcPortPos(n, "in", p.key);
+          const d = (pos.x - wx) * (pos.x - wx) + (pos.y - wy) * (pos.y - wy);
+          if (d < bd) { bd = d; best = { node: n, port: p.key }; }
         }
+      }
+      if (best) {
+        A.doc.links = A.doc.links.filter(l => !(l.to === best.node.id && l.toPort === best.port));
+        A.doc.links.push({ id: aigcUid("lk"), from: A.drag.from, fromPort: A.drag.fromPort, to: best.node.id, toPort: best.port });
+        aigcQueueSave();
       }
       A.drag = null; aigcRenderWires();
     } else if (A.drag.kind === "node") { aigcQueueSave(); A.drag = null; }
@@ -2143,13 +2157,18 @@ function aigcRenderNodes() {
     const n = aigcNode(el.dataset.nid);
     el.querySelector(".aigc-node-head").addEventListener("pointerdown", e => {
       if (e.target.closest("[data-nact]") || e.target.closest(".aigc-ntitle")) return;
+      e.preventDefault();
       A.drag = { kind: "node", id: n.id, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y };
       try { el.setPointerCapture(e.pointerId); } catch (err) { }
     });
     $$(".port", el).forEach(p => p.addEventListener("pointerdown", e => {
       e.stopPropagation();
       if (!p.classList.contains("out")) return;
+      e.preventDefault();
+      try { document.getSelection().removeAllRanges(); } catch (err) { }
       A.drag = { kind: "wire", from: n.id, fromPort: p.dataset.port };
+      $("#aigc-vp").classList.add("wire-dragging");
+      try { $("#aigc-vp").setPointerCapture(e.pointerId); } catch (err) { }
       aigcRenderWires(e);
     }));
     $$("[data-nact]", el).forEach(btn => btn.onclick = ev => { ev.stopPropagation(); aigcNodeAction(n, btn.dataset.nact, btn); });
@@ -2338,10 +2357,11 @@ async function aigcLoadSocietyChars(sid) {
   } catch (e) { box.innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; }
 }
 
-/* ── 画布内小社会：浮窗，非全屏，画布优先级高 ──
-   社会模式最基本的那些：选社会、看人物、和人物聊天。窗口可拖动、可收起，
-   不挡画布主体；生成 / 连线照常进行。 */
-let AS = null;   // 小社会会话状态：{ sid, cid, chat: {...}, streaming }
+/* ── 画布内社会：可拖动浮窗，非全屏，画布优先级高 ──
+   完整社会能力：聊天 / 旁白推进（预览→保存/重新生成）/ 人物管理
+   （新建、编辑、删除、导入）/ 上帝视角 / 日志。 */
+let AS = null;   // { sid, tab, cid, cname, chat, streaming, bundle, pendingOutcome, lastNarr }
+const AS_TABS = [["chat", "聊天"], ["narr", "旁白"], ["chars", "人物"], ["god", "上帝"], ["logs", "日志"]];
 function aigcSocToggle() {
   let p = $("#aigc-soc");
   if (p) { p.remove(); AS = null; return; }
@@ -2349,25 +2369,31 @@ function aigcSocToggle() {
   p.className = "aigc-soc";
   p.id = "aigc-soc";
   p.innerHTML = `<div class="aigc-soc-head" id="as-drag">
-      <span class="aigc-soc-t">${ic("users", 14)} 小社会</span>
+      <span class="aigc-soc-t">${ic("users", 14)} 社会</span>
       <select class="inp" id="as-soc" style="flex:1;min-width:0;padding:3px 6px;font-size:12px"></select>
       <button class="aigc-nx" id="as-close" title="收起">${ic("close", 12)}</button></div>
+    <div class="as-tabs" id="as-tabs">${AS_TABS.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("")}</div>
     <div class="aigc-soc-body" id="as-body"><div class="empty-note"><span class="spin"></span> 读取社会…</div></div>`;
   const page = $(".aigc-page") || document.body;
   page.appendChild(p);
   $("#as-close", p).onclick = () => aigcSocToggle();
   aigcSocDrag(p);
+  $$("#as-tabs button", p).forEach(b => b.onclick = () => {
+    if (!AS || !AS.sid) return;
+    AS.tab = b.dataset.t; aigcSocSyncTabs(); aigcSocRender();
+  });
   apiGet("/api/societies").then(d => {
     const sel = $("#as-soc", p);
     const socs = d.societies || [];
-    if (!socs.length) { $("#as-body", p).innerHTML = '<div class="empty-note">还没有社会。先去首页建一个，元素也能从画布「加入社会」。</div>'; return; }
+    if (!socs.length) { $("#as-body", p).innerHTML = '<div class="empty-note">还没有社会。先去首页建一个，画布里的元素也能「加入社会」。</div>'; $("#as-tabs", p).style.display = "none"; return; }
     sel.innerHTML = socs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
-    if (!AS || !AS.sid || !socs.find(s => s.id === AS.sid)) AS = { sid: socs[0].id, cid: "", streaming: false };
+    if (!AS || !AS.sid || !socs.find(s => s.id === AS.sid)) AS = { sid: socs[0].id, tab: "chat", cid: "", cname: "", chat: null, streaming: false, bundle: null };
     sel.value = AS.sid;
-    sel.onchange = () => { AS.sid = sel.value; AS.cid = ""; aigcSocRender(); };
-    aigcSocRender();
+    sel.onchange = () => { AS.sid = sel.value; AS.cid = ""; AS.chat = null; AS.bundle = null; AS.pendingOutcome = null; aigcSocSyncTabs(); aigcSocRender(); };
+    aigcSocSyncTabs(); aigcSocRender();
   }).catch(e => { $("#as-body", p).innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; });
 }
+function aigcSocSyncTabs() { $$("#as-tabs button").forEach(b => b.classList.toggle("on", AS && b.dataset.t === AS.tab)); }
 function aigcSocDrag(p) {
   const head = $("#as-drag", p);
   head.addEventListener("pointerdown", e => {
@@ -2384,29 +2410,42 @@ function aigcSocDrag(p) {
 async function aigcSocRender() {
   const p = $("#aigc-soc"); if (!p || !AS) return;
   const body = $("#as-body", p);
-  if (AS.cid) return aigcSocChat(body);
-  body.innerHTML = '<div class="empty-note"><span class="spin"></span> 读取人物…</div>';
-  try {
-    const b = await apiGet(`/api/societies/${AS.sid}`);
-    body.innerHTML = b.characters.length ? `<div class="as-chars">` + b.characters.map(c => `
-      <div class="as-char" data-cid="${c.id}" data-name="${esc(c.name)}">${avatarHtml(c, 34)}
-        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:12.5px">${esc(c.name)}</div>
-        <div class="muted" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.oneLiner || c.personality || "")}</div></div></div>`).join("") + `</div>`
-      : '<div class="empty-note">这个社会还没有人物。画布里的元素可以「加入社会」成为人物。</div>';
-    $$(".as-char", body).forEach(el => el.onclick = () => {
-      AS.cid = el.dataset.cid;
-      AS.cname = el.dataset.name || "";
-      aigcSocRender();
-    });
-  } catch (e) { body.innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; }
+  const wantSid = AS.sid;
+  if (!AS.bundle || (AS.bundle.society || {}).id !== wantSid) {
+    body.innerHTML = '<div class="empty-note"><span class="spin"></span> 读取社会…</div>';
+    let fresh;
+    try { fresh = await apiGet(`/api/societies/${wantSid}`); }
+    catch (e) { body.innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; return; }
+    if (AS.sid !== wantSid) return;   // 期间又切了社会，丢弃这次加载
+    AS.bundle = fresh;
+  }
+  if (AS.tab === "chat") return aigcSocChat(body);
+  if (AS.tab === "narr") return aigcSocNarr(body);
+  if (AS.tab === "chars") return aigcSocChars(body);
+  if (AS.tab === "god") return aigcSocGod(body);
+  if (AS.tab === "logs") return aigcSocLogs(body);
 }
+/* ── 聊天 ── */
 async function aigcSocChat(body) {
-  const p = $("#aigc-soc");
+  if (!AS.cid) {
+    const chars = AS.bundle.characters || [];
+    body.innerHTML = `<div class="as-pad">` + (chars.length ? `<div class="as-chars">` + chars.map(c => `
+      <div class="as-char" data-cid="${c.id}" data-name="${esc(c.name)}" data-ok="${IMPORTANCE[c.importance].chat ? 1 : 0}">${avatarHtml(c, 34)}
+        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:12.5px">${esc(c.name)}${c.isUser ? ' <span class="chip amber">你</span>' : ""}</div>
+        <div class="muted" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.oneLiner || c.personality || "")}</div></div></div>`).join("") + `</div>`
+      : '<div class="empty-note">这个社会还没有人物。去「人物」页签新建，或把画布元素「加入社会」。</div>') + `</div>`;
+    $$(".as-char", body).forEach(el => el.onclick = () => {
+      if (el.dataset.ok !== "1") { toast("背景人物不参与对话", true); return; }
+      AS.cid = el.dataset.cid; AS.cname = el.dataset.name || ""; AS.chat = null;
+      aigcSocChat(body);
+    });
+    return;
+  }
   const c = AS.chat;
   body.innerHTML = `<div class="as-chat-head"><button class="btn btn-ghost" id="as-back" style="padding:2px 9px;font-size:12px">${ic("back", 13)}</button><b id="as-cname">…</b></div>
     <div class="as-thread" id="as-thread"></div>
     <div class="as-inputrow"><input class="inp" id="as-inp" placeholder="说点什么…"><button class="btn btn-ink" id="as-send">发送</button></div>`;
-  $("#as-back", body).onclick = () => { AS.cid = ""; AS.chat = null; aigcSocRender(); };
+  $("#as-back", body).onclick = () => { AS.cid = ""; AS.chat = null; aigcSocChat(body); };
   let thread = null;
   try { thread = await apiGet(`/api/societies/${AS.sid}/chats/${AS.cid}`); } catch (e) { }
   AS.chat = thread;
@@ -2445,6 +2484,259 @@ async function aigcSocChat(body) {
   };
   $("#as-send", body).onclick = send;
   $("#as-inp", body).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); send(); } };
+}
+/* ── 旁白：预览 → 保存 / 重新生成，与主页签同一套接口 ── */
+function aigcSocNarr(body) {
+  const plot = (AS.bundle || {}).plot || {};
+  body.innerHTML = `<div class="as-pad">
+    <div class="as-narr-plot" id="as-narr-plot"><b>${esc(plot.title || "序章")}</b>${plot.summary ? `<div class="muted" style="font-size:11px;margin-top:2px">${esc(plot.summary).slice(0, 120)}</div>` : ""}</div>
+    <div id="as-narr-out"></div>
+    <div class="field" style="margin-top:6px"><textarea class="inp" id="as-narr-hint" rows="2" placeholder="给旁白的指示（可空）"></textarea></div>
+    <label style="display:flex;align-items:center;gap:7px;margin:5px 0 8px;font-size:12px;color:var(--text-2)"><span class="switch"><input type="checkbox" id="as-narr-new"><i></i></span>顺带引入新人物</label>
+    <button class="btn btn-ink" id="as-narr-go" style="width:100%;justify-content:center">${ic("spark", 13)} 让旁白推进一段</button></div>`;
+  $("#as-narr-go", body).onclick = () => asRunNarr(body, {});
+}
+async function asRunNarr(body, opt) {
+  const btn = $("#as-narr-go", body), out = $("#as-narr-out", body);
+  if (!btn || !out || btn.disabled) return;
+  const runSid = AS.sid;
+  AS.lastNarr = opt;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 旁白书写中…';
+  out.innerHTML = "";
+  const resetBtn = () => { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = `${ic("spark", 13)} 让旁白推进一段`; } };
+  try {
+    await ssePost(`/api/societies/${runSid}/narrate`, {
+      userHint: (opt && opt.hint) || ($("#as-narr-hint", body) || {}).value || "",
+      needNewNpc: !!(opt && opt.needNewNpc) || !!($("#as-narr-new", body) || {}).checked,
+      preview: true,
+    }, ev => {
+      // 预览期间切了社会 / 浮窗已关闭 → 丢弃这次回调，避免把结果挂到别的社会
+      if (AS.sid !== runSid || !body.isConnected) return;
+      if (ev.type === "started") out.innerHTML = `<div class="narr-bubble"><div class="who">旁白</div><span class="typing-dots"><span></span><span></span><span></span></span></div>`;
+      if (ev.type === "done") {
+        const o = ev.outcome;
+        if (!o.ok) { out.innerHTML = ""; toast(o.error, true); }
+        else {
+          out.innerHTML = `<div class="narr-bubble"><div class="who">旁白</div>${esc(o.narrative)}</div>` +
+            (o.newCharacters || []).map(c => `<div class="narr-newchar"><b>新人物 · ${esc(c.name)}</b><br>${esc(c.oneLiner || c.personality || "")}</div>`).join("") +
+            `<div style="display:flex;gap:7px;margin-top:9px">
+              <button class="btn btn-ink" id="as-narr-save" style="flex:1;justify-content:center">${ic("save", 13)} 保存</button>
+              <button class="btn btn-ghost" id="as-narr-regen" style="flex:1;justify-content:center">${ic("redo", 13)} 重新生成</button></div>`;
+          if (o.guardNotice) toast(o.guardNotice, true);
+          AS.pendingOutcome = { sid: runSid, outcome: o };
+          $("#as-narr-save", body).onclick = async () => {
+            const sb = $("#as-narr-save", body);
+            if (!AS.pendingOutcome || AS.pendingOutcome.sid !== runSid) { toast("没有可保存的推进结果", true); return; }
+            sb.disabled = true; sb.innerHTML = '<span class="spin"></span> 保存中…';
+            try {
+              await apiPost(`/api/societies/${runSid}/narrate-apply`, { outcome: AS.pendingOutcome.outcome });
+              AS.pendingOutcome = null;
+              if (AS.sid === runSid) {
+                AS.bundle = await apiGet(`/api/societies/${runSid}`);
+                const plot = AS.bundle.plot || {};
+                const pc = $("#as-narr-plot", body);
+                if (pc) pc.innerHTML = `<b>${esc(plot.title || "序章")}</b>${plot.summary ? `<div class="muted" style="font-size:11px;margin-top:2px">${esc(plot.summary).slice(0, 120)}</div>` : ""}`;
+              }
+              out.innerHTML = '<div class="muted" style="font-size:12px">✓ 已保存，剧情已推进。新人物可在「人物」页签查看。</div>';
+              toast("已保存这次推进");
+            } catch (e) { toast(e.message, true); sb.disabled = false; sb.innerHTML = `${ic("save", 13)} 保存`; }
+          };
+          $("#as-narr-regen", body).onclick = () => { if (AS.sid === runSid) asRunNarr(body, AS.lastNarr || {}); };
+        }
+      }
+    });
+  } catch (e) { toast(e.message, true); out.innerHTML = ""; }
+  resetBtn();
+}
+/* ── 人物管理 ── */
+function aigcSocChars(body) {
+  const b = AS.bundle;
+  body.innerHTML = `<div class="as-pad">
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <input class="inp" id="as-csearch" placeholder="搜索人物…" style="flex:1;min-width:0;padding:5px 9px;font-size:12px">
+      <div style="position:relative;flex:none">
+        <button class="btn btn-ink" id="as-cadd" style="padding:5px 10px;font-size:12px">${ic("plus", 13)}</button>
+        <div class="pop-menu" id="as-cadd-menu" hidden>
+          <button data-a="new">${ic("pencil", 13)} 新建人物</button>
+          <button data-a="import">${ic("upload", 13)} 从文件导入…</button></div></div></div>
+    <input type="file" id="as-cimport" accept=".json,application/json" hidden>
+    <div id="as-char-list" style="flex:1;overflow-y:auto;min-height:0"></div></div>`;
+  const render = () => {
+    const kw = ($("#as-csearch", body).value || "").trim().toLowerCase();
+    const list = (b.characters || []).filter(c => !kw || c.name.toLowerCase().includes(kw) || (c.alias || "").toLowerCase().includes(kw));
+    $("#as-char-list", body).innerHTML = list.length ? list.map(c => `<div class="as-char" data-cid="${c.id}" style="cursor:default">
+      ${avatarHtml(c, 30)}
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:12.5px">${esc(c.name)}${c.isUser ? ' <span class="chip amber">你</span>' : ""}</div>
+      <div class="muted" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.oneLiner || c.personality || "")}</div></div>
+      <button class="btn btn-ghost" data-a="chat" style="padding:2px 8px;font-size:10.5px" ${IMPORTANCE[c.importance].chat ? "" : "disabled title=\"背景人物不参与对话\""}>聊天</button>
+      <button class="btn btn-ghost" data-a="edit" style="padding:2px 8px;font-size:10.5px">编辑</button>
+      <button class="btn btn-ghost" data-a="del" style="padding:2px 7px;font-size:10.5px" title="删除">${ic("close", 11)}</button></div>`).join("")
+      : '<div class="empty-note">没有匹配的人物。</div>';
+    $$("#as-char-list .as-char", body).forEach(row => {
+      const c = b.characters.find(x => x.id === row.dataset.cid);
+      row.querySelector('[data-a=chat]').onclick = () => { AS.tab = "chat"; aigcSocSyncTabs(); AS.cid = c.id; AS.cname = c.name; AS.chat = null; aigcSocRender(); };
+      row.querySelector('[data-a=edit]').onclick = () => asCharEditor(c);
+      row.querySelector('[data-a=del]').onclick = async () => {
+        if (!confirm(`删除人物「${c.name}」？TA 的会话与关系将一并删除。`)) return;
+        try {
+          await apiDelete(`/api/societies/${AS.sid}/characters/${c.id}`);
+          AS.bundle = await apiGet(`/api/societies/${AS.sid}`);
+          aigcSocChars(body); toast("已删除");
+        } catch (e) { toast(e.message, true); }
+      };
+    });
+  };
+  $("#as-csearch", body).oninput = debounce(render, 200);
+  const addBtn = $("#as-cadd", body), menu = $("#as-cadd-menu", body);
+  addBtn.onclick = () => { menu.hidden = !menu.hidden; };
+  $$("#as-cadd-menu button", body).forEach(btn => btn.onclick = () => {
+    menu.hidden = true;
+    if (btn.dataset.a === "new") return asCharEditor(null);
+    $("#as-cimport", body).click();
+  });
+  $("#as-cimport", body).onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    addBtn.disabled = true; addBtn.innerHTML = '<span class="spin"></span>';
+    try {
+      const d = await apiPost(`/api/societies/${AS.sid}/import-characters`, { raw: await f.text() });
+      toast(d.message || `已导入 ${d.added} 位人物`);
+      AS.bundle = await apiGet(`/api/societies/${AS.sid}`); aigcSocChars(body);
+    } catch (err) { toast(err.message, true); }
+    addBtn.disabled = false; addBtn.innerHTML = ic("plus", 13);
+  };
+  render();
+}
+/* 画布内人物编辑器：与主页 CharacterEditor 同字段，落地到浮窗选中的社会 */
+function asCharEditor(existing) {
+  const c = existing ? JSON.parse(JSON.stringify(existing)) : {
+    id: "", name: "", alias: "", gender: "UNKNOWN", age: "", oneLiner: "", personality: "",
+    background: "", appearance: "", speechStyle: "", openingLine: "", avatarUrl: "",
+    importance: "SUPPORTING", model: null, tags: [], isUser: false,
+  };
+  const mask = openModal(`${modalHead(existing ? "编辑人物" : "新建人物")}<div class="modal-body" id="as-ce-body"></div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="this.closest('.modal-mask').remove()">取消</button>
+    <button class="btn btn-ink" id="as-ce-save">保存</button></div>`, { wide: true });
+  const body = $("#as-ce-body", mask);
+  function render() {
+    body.innerHTML = `
+      <div style="display:flex;gap:16px;margin-bottom:14px">
+        <div style="text-align:center;flex:none">${avatarHtml(c, 66, true)}
+          <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px">
+            <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" id="as-ce-av-up">上传</button>
+            <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" id="as-ce-av-gen">AI 生成</button></div></div>
+        <div style="flex:1">
+          <div class="field"><label>姓名 *</label><input class="inp" id="as-ce-name" value="${esc(c.name)}"></div>
+          <div style="display:flex;gap:10px">
+            <div class="field" style="flex:1"><label>别称</label><input class="inp" id="as-ce-alias" value="${esc(c.alias)}"></div>
+            <div class="field" style="width:110px"><label>性别</label><select class="inp" id="as-ce-gender">${GENDERS.map(g => `<option value="${g[0]}" ${g[0] === c.gender ? "selected" : ""}>${g[1]}</option>`).join("")}</select></div>
+            <div class="field" style="width:90px"><label>年龄</label><input class="inp" id="as-ce-age" value="${esc(c.age)}"></div></div>
+          <div class="field"><label>一句话简介</label><input class="inp" id="as-ce-oneliner" value="${esc(c.oneLiner)}"></div>
+        </div></div>
+      <div class="field"><label>性格特点</label><textarea class="inp" id="as-ce-personality" rows="2">${esc(c.personality)}</textarea></div>
+      <div class="field"><label>背景经历</label><textarea class="inp" id="as-ce-background" rows="3">${esc(c.background)}</textarea></div>
+      <div style="display:flex;gap:10px">
+        <div class="field" style="flex:1"><label>外貌</label><textarea class="inp" id="as-ce-appearance" rows="2">${esc(c.appearance)}</textarea></div>
+        <div class="field" style="flex:1"><label>说话风格</label><textarea class="inp" id="as-ce-speech" rows="2">${esc(c.speechStyle)}</textarea></div></div>
+      <div class="field"><label>开场白（空会话的第一句话）</label><input class="inp" id="as-ce-opening" value="${esc(c.openingLine)}"></div>
+      <div class="field"><label>与你的关系标签（决定 TA 怎么对待你）</label>
+        <div class="trope-box" id="as-ce-tags">${(S.templates.tags || []).map(t => `<span class="chip click ${c.tags.some(x => x.label === t.label) ? "on" : ""}" data-tag="${esc(t.label)}">${esc(t.label)}</span>`).join("")}</div></div>
+      <div style="display:flex;gap:12px;align-items:flex-end">
+        <div class="field" style="width:150px"><label>重要性</label><select class="inp" id="as-ce-importance">${Object.keys(IMPORTANCE).map(k => `<option value="${k}" ${k === c.importance ? "selected" : ""}>${IMPORTANCE[k].label}</option>`).join("")}</select></div>
+        <div class="field" style="flex:1"><label>使用模型</label>
+          <button class="btn btn-ghost" id="as-ce-model" style="width:100%;justify-content:flex-start">${c.model ? esc(c.model.label || c.model.modelId) : "跟随社会默认"}</button></div>
+        <label style="display:flex;align-items:center;gap:8px;padding-bottom:14px;font-size:12.5px;color:var(--text-2)"><span class="switch"><input type="checkbox" id="as-ce-isuser" ${c.isUser ? "checked" : ""}><i></i></span>我本人</label></div>
+      <input type="file" id="as-ce-file" accept="image/*" style="display:none">`;
+    const bind = (id, k) => { const el = $(id, body); el.oninput = el.onchange = () => { c[k] = el.value; }; };
+    bind("#as-ce-name", "name"); bind("#as-ce-alias", "alias"); bind("#as-ce-gender", "gender"); bind("#as-ce-age", "age");
+    bind("#as-ce-oneliner", "oneLiner"); bind("#as-ce-personality", "personality"); bind("#as-ce-background", "background");
+    bind("#as-ce-appearance", "appearance"); bind("#as-ce-speech", "speechStyle"); bind("#as-ce-opening", "openingLine");
+    $("#as-ce-importance", body).onchange = e => { c.importance = e.target.value; };
+    $("#as-ce-isuser", body).onchange = e => { c.isUser = e.target.checked; };
+    $("#as-ce-model", body).onclick = () => ModelPicker(ref => { c.model = ref; $("#as-ce-model", body).textContent = ref.label || ref.modelId; }, c.model && c.model.endpointId);
+    $$("#as-ce-tags .chip", body).forEach(ch => ch.onclick = () => {
+      const lb = ch.dataset.tag; const i = c.tags.findIndex(x => x.label === lb);
+      if (i >= 0) c.tags.splice(i, 1); else { const t = (S.templates.tags || []).find(x => x.label === lb); c.tags.push({ label: lb, hint: t ? t.hint : "", builtin: true }); }
+      ch.classList.toggle("on");
+    });
+    $("#as-ce-file", body).onchange = async e => {
+      const f = e.target.files[0]; if (!f) return; e.target.value = "";
+      const r = new FileReader();
+      r.onload = async () => {
+        try {
+          const d = await apiPost("/api/upload-image", { societyId: AS.sid, dataBase64: r.result.split(",")[1], ext: f.name.split(".").pop() });
+          c.avatarUrl = d.url; render();
+        } catch (err) { toast(err.message, true); }
+      };
+      r.readAsDataURL(f);
+    };
+    $("#as-ce-av-up", body).onclick = () => $("#as-ce-file", body).click();
+    $("#as-ce-av-gen", body).onclick = async () => {
+      const prompt = (c.appearance || `${c.name}，${(c.personality || "").slice(0, 40)}`) + "，肖像特写，半身构图，日系清新插画，干净背景，柔和光线，高质量，细节丰富" + (c.gender === "MALE" ? "，男性角色" : c.gender === "FEMALE" ? "，女性角色" : "");
+      const btn = $("#as-ce-av-gen", body); btn.innerHTML = '<span class="spin"></span>'; btn.disabled = true;
+      try {
+        const d = await apiPost(`/api/societies/${AS.sid}/generate-image`, { kind: "avatar", prompt, ratio: "1:1" });
+        c.avatarUrl = d.url; render(); toast("头像已生成");
+      } catch (e) { toast(e.message, true); }
+      btn.disabled = false; btn.textContent = "AI 生成";
+    };
+  }
+  render();
+  $("#as-ce-save", mask).onclick = async () => {
+    c.name = $("#as-ce-name", body).value.trim();
+    if (!c.name) { toast("名字不能为空", true); return; }
+    try {
+      await apiPost(`/api/societies/${AS.sid}/characters`, c);
+      mask.remove(); toast("已保存");
+      AS.bundle = await apiGet(`/api/societies/${AS.sid}`);
+      const p = $("#aigc-soc");
+      if (p && AS && AS.tab === "chars") aigcSocChars($("#as-body", p));
+    } catch (e) { toast(e.message, true); }
+  };
+}
+/* ── 上帝视角 ── */
+function aigcSocGod(body) {
+  if (S.settings && S.settings.godViewEnabled === false) { body.innerHTML = '<div class="empty-note">上帝视角已在设置中关闭。</div>'; return; }
+  const npcs = ((AS.bundle || {}).characters || []).filter(c => !c.isUser);
+  if (npcs.length < 2) { body.innerHTML = '<div class="empty-note">至少需要两个非玩家人物。先去「人物」页签添加。</div>'; return; }
+  body.innerHTML = `<div class="as-pad"><div style="display:flex;gap:6px">
+      <select class="inp" id="as-gv-a" style="min-width:0">${npcs.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>
+      <span style="align-self:center;color:var(--text-3)">→</span>
+      <select class="inp" id="as-gv-b" style="min-width:0">${npcs.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="field" style="margin-top:8px"><input class="inp" id="as-gv-topic" value="聊聊最近的近况"></div>
+    <button class="btn btn-ink" id="as-gv-go" style="width:100%;justify-content:center;margin-top:2px">开始对话</button>
+    <div class="as-god-out" id="as-gv-out"></div></div>`;
+  $("#as-gv-go", body).onclick = async () => {
+    const a = $("#as-gv-a", body).value, bb = $("#as-gv-b", body).value;
+    if (a === bb) { toast("选两个不同的人", true); return; }
+    const out = $("#as-gv-out", body); out.textContent = "";
+    const go = $("#as-gv-go", body); go.disabled = true;
+    const nameA = (AS.bundle.characters.find(c => c.id === a) || {}).name || "";
+    try {
+      await ssePost(`/api/societies/${AS.sid}/godview`, { aId: a, bId: bb, topic: $("#as-gv-topic", body).value }, ev => {
+        if (ev.type === "delta") {
+          const segs = hcParseStreaming(ev.buffer || "");
+          out.textContent = `${nameA}：` + segs.map(s => s.type === "text" ? s.content : s.type === "sticker" ? "[表情]" : s.type === "transfer" ? "[转账]" : "[图片]").join("");
+          out.scrollTop = out.scrollHeight;
+        }
+        if (ev.type === "failed") out.textContent += "\n\n[失败] " + ev.error;
+        if (ev.type === "done") out.textContent += "\n\n—— 对话结束（仅记入日志，不进入任何人的会话）";
+      });
+    } catch (e) { out.textContent += "\n[失败] " + e.message; }
+    go.disabled = false;
+  };
+}
+/* ── 日志 ── */
+async function aigcSocLogs(body) {
+  body.innerHTML = '<div class="empty-note">加载日志…</div>';
+  try {
+    const d = await apiGet(`/api/societies/${AS.sid}/logs?limit=120`);
+    body.innerHTML = `<div class="as-pad">` + (d.logs.length ? d.logs.map(g => `<div class="as-log">
+      <div class="as-log-h"><span class="chip violet" style="font-size:10px;padding:1px 7px;flex:none">${esc(g.actor || g.kind)}</span>
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.title)}</span>
+      <span class="muted" style="font-size:10px;flex:none">${relTime(g.ts)}</span></div>
+      ${g.detail ? `<div class="as-log-d">${esc(g.detail.length > 140 ? g.detail.slice(0, 140) + "…" : g.detail)}</div>` : ""}</div>`).join("")
+      : '<div class="empty-note">还没有日志。旁白推进与角色对话都会留痕在这里。</div>') + `</div>`;
+  } catch (e) { body.innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; }
 }
 
 /* ── AIGC 接入配置（设置页）：本机三合一 + 三通道独立，检测 + 模型选择 ── */

@@ -335,10 +335,15 @@ div.aigc-node-thumb { padding: 8px; font-size: 11.5px; color: var(--text-2); ove
 .aigc-running { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 7px; padding: 6px 0; }
 .aigc-qmark { font-size: 11px; color: var(--amber-deep); font-weight: 700; }
 .aigc-err { font-size: 11.5px; color: #d64545; background: #d6454511; border-radius: 8px; padding: 6px 8px; word-break: break-all; }
-.port { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--outline); cursor: crosshair; z-index: 2; }
+.port { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--outline); cursor: crosshair; z-index: 2; user-select: none; touch-action: none; }
+.port::after { content: ""; position: absolute; inset: -9px; }
 .port.out { right: -7px; }
 .port.in { left: -7px; }
 .port.out:hover, .port.in:hover { border-color: var(--accent, #7C6CE0); }
+.aigc-viewport { user-select: none; -webkit-user-select: none; }
+.aigc-viewport textarea, .aigc-viewport input { user-select: text; -webkit-user-select: text; }
+.aigc-viewport.wire-dragging { cursor: crosshair; }
+.aigc-viewport.wire-dragging .port.in { border-color: var(--accent, #7C6CE0); box-shadow: 0 0 0 3px #7C6CE033; }
 .aigc-side { width: 300px; flex: none; border-left: 1px solid var(--outline-2); background: var(--surface); display: flex; flex-direction: column; }
 .aigc-side.hidden { display: none; }
 .aigc-side-tabs { display: flex; border-bottom: 1px solid var(--outline-2); }
@@ -366,8 +371,19 @@ div.aigc-thumb { padding: 10px; font-size: 11.5px; color: var(--text-2); overflo
 .aigc-pline { font-size: 11px; color: var(--text-3); background: var(--bg); border-radius: 8px; padding: 5px 8px; margin-top: 6px; max-height: 52px; overflow: hidden; line-break: anywhere; word-break: break-all; cursor: default; }
 .aigc-elm-info .aigc-pline { margin-top: 4px; }
 .aigc-lib-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }
-.aigc-soc { position: absolute; right: 18px; bottom: 18px; width: 330px; height: 470px; max-height: calc(100% - 90px); background: var(--surface); border: 1px solid var(--outline); border-radius: 14px; box-shadow: 0 10px 34px #00000038; display: flex; flex-direction: column; z-index: 40; overflow: hidden; }
+.aigc-soc { position: absolute; right: 18px; bottom: 18px; width: 380px; height: 560px; max-height: calc(100% - 60px); background: var(--surface); border: 1px solid var(--outline); border-radius: 14px; box-shadow: 0 10px 34px #00000038; display: flex; flex-direction: column; z-index: 40; overflow: hidden; }
 .aigc-page { position: relative; }
+.aigc-soc-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.as-tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--outline-2); background: var(--bg); }
+.as-tabs button { border: 0; background: transparent; color: var(--text-3); font-size: 12px; font-weight: 600; padding: 5px 11px 7px; cursor: pointer; border-radius: 8px 8px 0 0; }
+.as-tabs button.on { color: var(--text); background: var(--surface); box-shadow: inset 0 -2px 0 var(--accent, #7C6CE0); }
+.as-pad { padding: 10px; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.as-narr-plot { background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-bottom: 8px; }
+.as-god-out { margin-top: 10px; white-space: pre-wrap; font-size: 12px; line-height: 1.55; overflow-y: auto; flex: 1; min-height: 60px; background: var(--bg); border-radius: 10px; padding: 9px 10px; }
+.as-god-out:empty { display: none; }
+.as-log { padding: 7px 2px; border-bottom: 1px solid var(--outline-2); font-size: 11.5px; }
+.as-log-h { display: flex; gap: 6px; align-items: center; }
+.as-log-d { color: var(--text-2); margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
 .aigc-soc-head { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-bottom: 1px solid var(--outline-2); cursor: grab; user-select: none; background: var(--bg); }
 .aigc-soc-t { font-weight: 800; font-size: 12.5px; flex: none; }
 .as-chars { display: flex; flex-direction: column; gap: 3px; }
