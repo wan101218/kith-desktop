@@ -23,67 +23,158 @@
   .meta .n { font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .meta .d { font-size:12px; color:var(--sub); margin-top:2px; }
   .chip { display:inline-block; font-size:11px; color:#6B5BD2; background:#EDEAFF; border-radius:6px; padding:1px 7px; margin-right:6px; }
-  .btn { flex:none; border:none; border-radius:10px; padding:8px 14px; font-size:13px; font-weight:600; background:var(--ink); color:#fff; }
+  .chip.ok { color:#1F8A80; background:#E3F5EF; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px; }
+  .dot.both { background:#1F8A80; } .dot.here { background:#C9CFDA; }
+  .btn { flex:none; border:none; border-radius:10px; padding:8px 14px; font-size:13px; font-weight:600; background:var(--ink); color:#fff; cursor:pointer; }
   .btn.amber { background:var(--amber); color:#221A08; }
+  .btn.ghost { background:#EEF1F6; color:var(--ink); }
+  .btns { display:flex; flex-direction:column; gap:6px; flex:none; }
   .drop { border:2px dashed #C9CFDA; border-radius:16px; padding:26px 16px; text-align:center; color:var(--sub); font-size:14px; background:var(--card); transition:.2s; }
   .drop.on { border-color:var(--amber); background:#FFF9EC; color:var(--amber-deep); }
   .drop b { color:var(--amber-deep); }
   input[type=file] { display:none; }
-  .toast { position:fixed; left:50%; bottom:32px; transform:translateX(-50%) translateY(20px); background:var(--ink); color:#fff; font-size:13px; padding:10px 18px; border-radius:12px; opacity:0; transition:.25s; pointer-events:none; max-width:86vw; text-align:center; line-height:1.5; }
+  .toast { position:fixed; left:50%; bottom:32px; transform:translateX(-50%) translateY(20px); background:var(--ink); color:#fff; font-size:13px; padding:10px 18px; border-radius:12px; opacity:0; transition:.25s; pointer-events:none; max-width:86vw; text-align:center; line-height:1.5; z-index:9; }
   .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
   .toast.err { background:#C0392B; }
   .empty { text-align:center; color:var(--sub); font-size:13px; padding:26px 0; }
   .tip { font-size:12px; color:var(--sub); line-height:1.8; margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 15px; }
   .tip b { color:var(--ink); }
+  .aigc-media { width:56px; height:56px; border-radius:11px; object-fit:cover; flex:none; background:#EEF1F6; }
+  .aigc-media.aigc-text { font-size:10.5px; color:var(--sub); padding:6px; overflow:hidden; line-height:1.5; }
+  .aigc-sel { width:100%; margin-top:5px; border:1px solid var(--line); border-radius:8px; padding:5px 7px; font-size:12px; color:var(--ink); background:#fff; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="brand"><div class="logo">K</div><h1>Kith 同步桥</h1></div>
-  <div class="sub">手机端「导出社会」生成的 <b>.kith.json</b>，通过这里传进电脑；电脑端的社会也可以下载回手机导入。双端数据就此打通。</div>
-  <div class="lan"><div class="k">电脑局域网地址（手机与电脑需连同一 Wi-Fi）</div><div class="v" id="lanUrl">加载中…</div></div>
+  <div class="sub" id="subtitle">两边的存档统一显示在这里：哪边缺就从另一边「导入」，也可以随时存成文件随身带走。导入总是生成新副本，不覆盖已有内容。</div>
+  <div class="lan"><div class="k">电脑局域网地址（需连同一 Wi-Fi）</div><div class="v" id="lanUrl">加载中…</div></div>
 
-  <div class="sec">⬆ 从手机上传到电脑</div>
-  <div class="drop" id="drop">点这里选择 <b>.kith.json</b> 存档文件<br><span style="font-size:12px">（或把文件拖到这里）</span></div>
+  <div class="sec">◈ 存档</div>
+  <div id="list"><div class="empty">加载中…</div></div>
+  <div class="drop" id="drop" style="margin-top:12px">点这里选择存档文件，导入到<b id="drop-target">这台电脑</b><br>
+    <span style="font-size:12px">支持社会存档（.kith.json）与 AIGC 存档（.kith-aigc.json），自动识别</span></div>
   <input type="file" id="file" accept=".json,application/json">
 
-  <div class="sec">⬇ 从电脑下载到手机</div>
-  <div id="list"><div class="empty">加载中…</div></div>
-
-  <div class="tip">
-    <b>怎么用：</b>手机打开 Kith → 社会卡片右上角菜单 → <b>导出社会</b> → 保存文件；<br>
-    回到这里点上传，就导入进电脑版了。反过来：点「下载」得到存档 → 在手机 Kith 首页点导入。<br>
-    每次导入都会生成一份新副本，不会覆盖两端已有的社会。
+  <div class="sec">✦ AIGC 梳理</div>
+  <div class="item">
+    <div class="cover" style="background:conic-gradient(from 210deg, #F5B544, #6B5BD2, #1F8A80, #F5B544);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800">✦</div>
+    <div class="meta">
+      <div class="n">AIGC 存档（全部画布 + 元素）</div>
+      <div class="d" id="aigc-arch-info">格式 kith.aigc/1 · .kith-aigc.json</div>
+    </div>
+    <div class="btns" id="aigc-arch-btns"></div>
+  </div>
+  <div id="aigc-list"><div class="empty">加载中…</div></div>
+  <div class="tip" id="aigc-tip">
+    <b>AIGC 梳理模式：</b>画布里生成的图片 / 视频 / 文本元素都汇集在这里。
+    选一个社会点「加入」，元素就会变成那个人社里的新人物（图片自动成为头像），
+    之后旁白推进剧情时 TA 会参与。<a href="javascript:location.reload()">刷新</a>查看最新产物。
   </div>
 </div>
 <div class="toast" id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
+// App 内打开时注入的原生桥：存档列表 / 导入 / 导出都走它，实现「下载即导入」
+const BRIDGE = (window.KithBridge && window.KithBridge.listArchives) ? window.KithBridge : null;
 function toast(msg, err) {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
-  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 3200);
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 3400);
 }
-fetch('/api/sync-info').then(r => r.json()).then(d => { $('#lanUrl').textContent = d.lanUrl; }).catch(() => {});
 function cover(seed) {
   const h = Math.abs(seed) % 360, h2 = (h + 70) % 360;
   return `background:linear-gradient(135deg, hsl(${h},52%,62%), hsl(${h2},45%,42%))`;
 }
 function esc(s) { return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function loadList() {
-  fetch('/sync/list').then(r => r.json()).then(d => {
-    const el = $('#list');
-    if (!d.societies.length) { el.innerHTML = '<div class="empty">电脑上还没有社会，先从手机传一份过来吧</div>'; return; }
-    el.innerHTML = d.societies.map(s => `
-      <div class="item">
-        <div class="cover" style="${cover(s.coverSeed)};${s.coverUrl ? `background-image:url('/media/${encodeURIComponent(s.id)}/${s.coverUrl}');background-size:cover;background-position:center` : ''}"></div>
-        <div class="meta">
-          <div class="n">${esc(s.name)}</div>
-          <div class="d"><span class="chip">${esc(s.orientationLabel||'')}</span>${s.characterCount} 人 · ${s.relationCount} 关系</div>
-        </div>
-        <button class="btn" onclick="location.href='/sync/download/${s.id}'">下载</button>
-      </div>`).join('');
-  }).catch(() => { $('#list').innerHTML = '<div class="empty">列表加载失败</div>'; });
+fetch('/api/sync-info').then(r => r.json()).then(d => { $('#lanUrl').textContent = d.lanUrl; }).catch(() => {});
+if (BRIDGE) {
+  $('#subtitle').textContent = '应用内同步：下面的列表合并了本机与电脑上的存档，点「导入」直接进应用，不用再手动选文件。';
+  $('#drop-target').textContent = '本机应用';
+  document.querySelector('.lan').style.display = 'none';
 }
+
+/* ── 统一存档列表 ── */
+async function fetchRemote() {
+  const d = await fetch('/sync/list').then(r => r.json());
+  return (d.societies || []).map(s => ({ ...s, here: false }));
+}
+function localSocieties() {
+  if (!BRIDGE) return [];
+  try { return (JSON.parse(BRIDGE.listArchives()).societies || []).map(s => ({ ...s, here: true })); }
+  catch (e) { return []; }
+}
+async function loadList() {
+  const el = $('#list');
+  let remotes = [];
+  try { remotes = await fetchRemote(); } catch (e) { el.innerHTML = '<div class="empty">列表加载失败</div>'; return; }
+  const locals = localSocieties();
+  // 统一合并：同名视为同一份存档；仅本机有的排在后面
+  const byName = new Map();
+  for (const s of remotes) byName.set(s.name, { remote: s, local: null });
+  for (const s of locals) {
+    const ex = byName.get(s.name);
+    if (ex) ex.local = s; else byName.set(s.name, { remote: null, local: s });
+  }
+  const merged = [...byName.values()].map(x => {
+    const src = x.remote || x.local;
+    return {
+      name: x.name,
+      coverSeed: src.coverSeed || 0,
+      coverImage: (x.remote && x.remote.coverImage) || '',
+      characterCount: src.characterCount || 0,
+      relationCount: src.relationCount || 0,
+      remoteId: x.remote ? x.remote.id : null,
+      localId: x.local ? x.local.id : null,
+    };
+  });
+  merged.sort((a, b) => (a.remoteId ? 0 : 1) - (b.remoteId ? 0 : 1) || a.name.localeCompare(b.name, 'zh'));
+  if (!merged.length) { el.innerHTML = '<div class="empty">两边都还没有存档，先创建或导入一份吧</div>'; return; }
+  el.innerHTML = merged.map((s) => {
+    const both = !!(s.localId && s.remoteId);
+    const cov = s.coverImage
+      ? `background-image:url('/media/${encodeURIComponent(s.remoteId || s.localId)}/media/${encodeURIComponent(s.coverImage)}');background-size:cover;background-position:center`
+      : cover(s.coverSeed);
+    const acts = [];
+    if (s.remoteId && BRIDGE) acts.push(`<button class="btn amber" onclick="pullArchive('${s.remoteId}')">导入</button>`);
+    if (s.localId && !s.remoteId) acts.push(`<button class="btn amber" onclick="pushArchive('${s.localId}')">上传</button>`);
+    if (s.remoteId) acts.push(`<button class="btn ghost" onclick="location.href='/sync/download/${s.remoteId}'">文件</button>`);
+    return `<div class="item">
+      <div class="cover" style="${cov}"></div>
+      <div class="meta">
+        <div class="n">${esc(s.name)}</div>
+        <div class="d"><span class="chip">${s.characterCount} 人 · ${s.relationCount} 关系</span>${both ? '<span class="chip ok">已同步</span>' : ''}</div>
+      </div>
+      <div class="btns">${acts.join('')}</div>
+    </div>`;
+  }).join('');
+}
+async function pullArchive(sid) {
+  if (BRIDGE) {
+    toast('正在导入到本机…');
+    try {
+      const text = await fetch('/sync/download/' + sid).then(r => { if (!r.ok) throw new Error('下载失败'); return r.text(); });
+      const res = JSON.parse(BRIDGE.importArchive(text));
+      if (!res.ok) throw new Error(res.error || '导入失败');
+      toast('✓ 已导入「' + res.name + '」' + (res.kind === 'aigc' ? '（AIGC 存档，去 AIGC 页查看）' : ''));
+      loadList();
+    } catch (e) { toast(e.message || '导入失败', true); }
+  }
+}
+async function pushArchive(sid) {
+  if (!BRIDGE) return;
+  toast('正在上传…');
+  try {
+    const text = BRIDGE.exportArchive(sid);
+    const r = await fetch('/sync/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '上传失败');
+    toast('✓ 已上传「' + d.name + '」');
+    loadList();
+  } catch (e) { toast(e.message || '上传失败', true); }
+}
+
+/* ── 文件导入（浏览器 = 导入电脑；应用内 = 直接进应用）── */
 const fileInput = $('#file'), drop = $('#drop');
 drop.addEventListener('click', () => fileInput.click());
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
@@ -91,17 +182,105 @@ drop.addEventListener('dragleave', () => drop.classList.remove('on'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); if (e.dataTransfer.files[0]) handle(e.dataTransfer.files[0]); });
 fileInput.addEventListener('change', () => { if (fileInput.files[0]) handle(fileInput.files[0]); fileInput.value=''; });
 async function handle(f) {
-  if (f.size > 30 * 1024 * 1024) { toast('文件超过 30MB，疑似不是社会存档', true); return; }
-  toast('正在上传「' + f.name + '」…');
+  if (f.size > 60 * 1024 * 1024) { toast('文件超过 60MB，疑似不是存档', true); return; }
+  toast('正在导入「' + f.name + '」…');
   try {
     const text = await f.text();
-    const r = await fetch('/sync/upload', { method:'POST', headers:{'Content-Type':'application/json'}, body:text });
+    if (BRIDGE) {
+      const res = JSON.parse(BRIDGE.importArchive(text));
+      if (!res.ok) throw new Error(res.error || '导入失败');
+      toast('✓ 已导入「' + res.name + '」' + (res.kind === 'aigc' ? '（AIGC 存档）' : ''));
+    } else {
+      const r = await fetch('/sync/upload', { method:'POST', headers:{'Content-Type':'application/json'}, body:text });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || '导入失败');
+      toast('✓ 已导入「' + (d.name || (d.elements != null ? d.elements + ' 个元素' : '')) + '」到电脑');
+    }
+    loadList(); loadAigc();
+  } catch (e) { toast(e.message || '导入失败', true); }
+}
+
+/* ── AIGC 存档（整体一份）── */
+function renderAigcArch(hasRemote, hasLocal) {
+  const box = $('#aigc-arch-btns');
+  const acts = [];
+  if (hasRemote && BRIDGE) acts.push(`<button class="btn amber" onclick="pullAigc()">导入</button>`);
+  if (hasLocal && BRIDGE) acts.push(`<button class="btn amber" onclick="pushAigc()">上传</button>`);
+  if (hasRemote) acts.push(`<button class="btn ghost" onclick="location.href='/sync/aigc/archive'">文件</button>`);
+  box.innerHTML = acts.join('');
+  $('#aigc-arch-info').textContent =
+    '格式 kith.aigc/1 · .kith-aigc.json' +
+    (hasLocal ? ' · 本机有 ' + hasLocal + ' 个元素' : '') +
+    (hasRemote ? ' · 电脑有' : '');
+}
+async function pullAigc() {
+  if (!BRIDGE) return;
+  toast('正在导入 AIGC 存档…');
+  try {
+    const text = await fetch('/sync/aigc/archive').then(r => { if (!r.ok) throw new Error('下载失败'); return r.text(); });
+    const res = JSON.parse(BRIDGE.importArchive(text));
+    if (!res.ok) throw new Error(res.error || '导入失败');
+    toast('✓ AIGC 存档已导入本机');
+  } catch (e) { toast(e.message || '导入失败', true); }
+}
+async function pushAigc() {
+  if (!BRIDGE) return;
+  toast('正在上传 AIGC 存档…');
+  try {
+    const text = BRIDGE.exportAigc();
+    if (!text) { toast('本机还没有 AIGC 内容', true); return; }
+    const r = await fetch('/sync/aigc/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '导入失败');
-    toast('✓ 已导入「' + d.name + '」到电脑');
-    loadList();
+    if (!r.ok) throw new Error(d.error || '上传失败');
+    toast('✓ AIGC 存档已上传');
   } catch (e) { toast(e.message || '上传失败', true); }
 }
+
+/* ── AIGC 元素库 ── */
+let AIGC_SOCS = [];
+fetch('/sync/list').then(r => r.json()).then(d => { AIGC_SOCS = d.societies || []; }).catch(() => {});
+function loadAigc() {
+  fetch('/sync/aigc/elements').then(r => r.json()).then(d => {
+    const el = $('#aigc-list');
+    const items = d.elements || [];
+    let localAigc = 0;
+    if (BRIDGE) { try { localAigc = JSON.parse(BRIDGE.listArchives()).aigcElements || 0; } catch (e) {} }
+    renderAigcArch(items.length > 0, localAigc);
+    if (!items.length) { el.innerHTML = '<div class="empty">' + (localAigc ? '本机有元素，电脑画布还没有生成过' : '两边都还没有 AIGC 元素') + '</div>'; return; }
+    el.innerHTML = items.map(e => {
+      const kind = { image: '图片', video: '视频', text: '文本', character: '人物' }[e.kind] || e.kind;
+      const media = e.mediaUrl ? (e.kind === 'video'
+        ? `<video class="aigc-media" src="${esc(e.mediaUrl)}" muted preload="metadata"></video>`
+        : e.kind === 'image' ? `<img class="aigc-media" src="${esc(e.mediaUrl)}" loading="lazy">`
+        : `<div class="aigc-media aigc-text">${esc((e.text || e.prompt || '').slice(0, 80))}</div>`) : '';
+      const joined = e.societyRef ? '<span class="chip" style="background:#E3F5EF;color:#1F8A80">已入社会</span>' : '';
+      const opts = AIGC_SOCS.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+      return `<div class="item">
+        ${media}
+        <div class="meta">
+          <div class="n">${esc(e.title || '未命名')}</div>
+          <div class="d"><span class="chip">${kind}</span>${joined}</div>
+          <select class="aigc-sel" id="sel-${e.id}"><option value="">加入哪个社会…</option>${opts}</select>
+        </div>
+        <button class="btn amber" onclick="aigcJoin('${e.id}')">加入</button>
+      </div>`;
+    }).join('');
+  }).catch(() => { $('#aigc-list').innerHTML = '<div class="empty">元素列表加载失败</div>'; });
+}
+async function aigcJoin(id) {
+  const sel = $('#sel-' + id);
+  const sid = sel && sel.value;
+  if (!sid) { toast('先选择要加入的社会', true); return; }
+  toast('正在收编…');
+  try {
+    const r = await fetch('/sync/aigc/to-society', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ elementId: id, societyId: sid }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '加入失败');
+    toast('✓ 「' + (d.character ? d.character.name : '') + '」已加入社会');
+    loadAigc();
+  } catch (e) { toast(e.message || '加入失败', true); }
+}
+loadAigc();
 loadList();
 </script>
 </body>

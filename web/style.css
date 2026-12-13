@@ -283,8 +283,11 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: var(-
 
 /* ── 未连线人物网格（图下方）与钉入画布 ─────── */
 .iso-wrap { position: absolute; left: 0; right: 0; bottom: 46px; z-index: 3; padding: 0 16px; pointer-events: none; }
-.iso-title { font-size: 11.5px; font-weight: 700; color: var(--text-3); margin-bottom: 6px; text-shadow: 0 1px 0 var(--surface); }
+.iso-title { font-size: 11.5px; font-weight: 700; color: var(--text-3); margin-bottom: 6px; text-shadow: 0 1px 0 var(--surface); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.iso-toggle { font-size: 11px; font-weight: 700; color: var(--text-2); background: var(--surface); border: 1px solid var(--outline-2); border-radius: 8px; padding: 2px 9px; cursor: pointer; pointer-events: auto; box-shadow: var(--shadow); }
+.iso-toggle:hover { color: var(--text); border-color: var(--outline); }
 .iso-grid { display: flex; flex-wrap: wrap; gap: 6px 10px; background: var(--surface); border: 1px solid var(--outline-2); border-radius: 12px; box-shadow: var(--shadow); padding: 9px 12px; pointer-events: auto; }
+.iso-grid[hidden] { display: none; }
 .iso-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; cursor: grab; border-radius: 10px; padding: 3px 0; }
 .iso-chip:hover { background: var(--surface-2); }
 .iso-chip.dragging { opacity: .35; cursor: grabbing; }
@@ -296,3 +299,92 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: var(-
 .pop-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 172px; background: var(--surface); border: 1px solid var(--outline-2); border-radius: 12px; box-shadow: var(--shadow); padding: 5px; z-index: 30; }
 .pop-menu button { display: block; width: 100%; text-align: left; padding: 9px 12px; border-radius: 9px; font-size: 13px; color: var(--text); }
 .pop-menu button:hover { background: var(--surface-2); }
+
+/* ══ AIGC 梳理模式 ══ */
+.aigc-page { height: 100vh; display: flex; flex-direction: column; }
+.aigc-top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--outline-2); background: var(--surface); }
+.aigc-name { width: 220px; font-weight: 700; }
+.aigc-body { flex: 1; display: flex; min-height: 0; }
+.aigc-palette { width: 132px; flex: none; border-right: 1px solid var(--outline-2); padding: 12px 10px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.aigc-palette-t { font-size: 11px; font-weight: 700; color: var(--text-3); margin-bottom: 2px; }
+.aigc-pal-btn { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--outline-2); border-radius: 10px; background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; font-weight: 600; }
+.aigc-pal-btn:hover { border-color: var(--outline); }
+.aigc-pal-btn i { width: 22px; height: 22px; border-radius: 7px; color: #fff; font-style: normal; font-size: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+.aigc-palette-tip { margin-top: auto; font-size: 10.5px; color: var(--text-3); line-height: 1.6; }
+.aigc-viewport { flex: 1; position: relative; overflow: hidden; background: var(--bg); cursor: grab; touch-action: none; }
+.aigc-viewport:active { cursor: grabbing; }
+.aigc-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 6000px; height: 4000px; background-image: radial-gradient(circle, var(--outline-2) 1px, transparent 1px); background-size: 26px 26px; }
+.aigc-wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.aigc-wires .wire { fill: none; stroke: var(--outline); stroke-width: 2; pointer-events: none; }
+.aigc-wires .wire.temp { stroke: var(--accent, #7C6CE0); stroke-dasharray: 5 4; }
+.aigc-wires .wire-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.aigc-node { position: absolute; background: var(--surface); border: 1px solid var(--outline-2); border-radius: 12px; box-shadow: var(--shadow); font-size: 12.5px; }
+.aigc-node-head { display: flex; align-items: center; gap: 7px; padding: 9px 10px; cursor: grab; border-bottom: 1px solid var(--outline-2); user-select: none; }
+.aigc-node-head i { width: 20px; height: 20px; border-radius: 6px; color: #fff; font-style: normal; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none; }
+.aigc-node-head b { flex: 1; font-size: 12.5px; }
+.aigc-nx { border: 0; background: transparent; color: var(--text-3); cursor: pointer; font-size: 12px; padding: 2px 4px; }
+.aigc-nx:hover { color: var(--danger, #d64545); }
+.aigc-node-body { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.aigc-node .inp { font-size: 12px; }
+.aigc-nrow { display: flex; gap: 5px; }
+.aigc-nout { min-height: 30px; }
+.aigc-node-thumb { width: 100%; max-height: 170px; object-fit: cover; border-radius: 9px; display: block; background: var(--bg); }
+div.aigc-node-thumb { padding: 8px; font-size: 11.5px; color: var(--text-2); overflow: hidden; }
+.aigc-nacts { display: flex; gap: 6px; }
+.aigc-nacts .btn { padding: 5px 12px; font-size: 12px; }
+.aigc-running { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 7px; padding: 6px 0; }
+.aigc-qmark { font-size: 11px; color: var(--amber-deep); font-weight: 700; }
+.aigc-err { font-size: 11.5px; color: #d64545; background: #d6454511; border-radius: 8px; padding: 6px 8px; word-break: break-all; }
+.port { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--outline); cursor: crosshair; z-index: 2; }
+.port.out { right: -7px; }
+.port.in { left: -7px; }
+.port.out:hover, .port.in:hover { border-color: var(--accent, #7C6CE0); }
+.aigc-side { width: 300px; flex: none; border-left: 1px solid var(--outline-2); background: var(--surface); display: flex; flex-direction: column; }
+.aigc-side.hidden { display: none; }
+.aigc-side-tabs { display: flex; border-bottom: 1px solid var(--outline-2); }
+.aigc-side-tabs button { flex: 1; padding: 9px 0; border: 0; background: transparent; font-weight: 700; font-size: 12.5px; color: var(--text-3); cursor: pointer; border-bottom: 2px solid transparent; }
+.aigc-side-tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+.aigc-side-body { flex: 1; overflow-y: auto; padding: 12px; }
+.aigc-elm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.aigc-elm-card { background: var(--surface); border: 1px solid var(--outline-2); border-radius: 12px; overflow: hidden; }
+.aigc-elm-media { height: 110px; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+.aigc-thumb { width: 100%; height: 110px; object-fit: cover; display: block; }
+div.aigc-thumb { padding: 10px; font-size: 11.5px; color: var(--text-2); overflow: hidden; }
+.aigc-elm-info { padding: 8px 10px 4px; }
+.aigc-elm-info .n { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aigc-elm-info .meta { display: flex; gap: 6px; margin-top: 4px; font-size: 11px; color: var(--text-3); align-items: center; }
+.aigc-elm-acts { display: flex; gap: 5px; padding: 7px 10px 10px; }
+.aigc-elm-acts .btn { padding: 4px 9px; font-size: 11.5px; }
+.aigc-prj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.aigc-prj-cover { height: 86px; border-radius: 12px 12px 0 0; background: linear-gradient(135deg, #7C6CE0, #D65E93); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 30px; }
+.aigc-char-row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; cursor: default; }
+.aigc-char-row:hover { background: var(--bg); }
+
+/* ── AIGC 画布补充：节点命名 / 提示词行 / 小社会浮窗 ── */
+.aigc-ntitle { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--text); padding: 2px 4px; border-radius: 6px; outline: none; }
+.aigc-ntitle:hover, .aigc-ntitle:focus { background: var(--bg); }
+.aigc-pline { font-size: 11px; color: var(--text-3); background: var(--bg); border-radius: 8px; padding: 5px 8px; margin-top: 6px; max-height: 52px; overflow: hidden; line-break: anywhere; word-break: break-all; cursor: default; }
+.aigc-elm-info .aigc-pline { margin-top: 4px; }
+.aigc-lib-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }
+.aigc-soc { position: absolute; right: 18px; bottom: 18px; width: 330px; height: 470px; max-height: calc(100% - 90px); background: var(--surface); border: 1px solid var(--outline); border-radius: 14px; box-shadow: 0 10px 34px #00000038; display: flex; flex-direction: column; z-index: 40; overflow: hidden; }
+.aigc-page { position: relative; }
+.aigc-soc-head { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-bottom: 1px solid var(--outline-2); cursor: grab; user-select: none; background: var(--bg); }
+.aigc-soc-t { font-weight: 800; font-size: 12.5px; flex: none; }
+.as-chars { display: flex; flex-direction: column; gap: 3px; }
+.as-char { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.as-char:hover { background: var(--bg); }
+.as-chat-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--outline-2); font-size: 13px; }
+.as-thread { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+.as-msg { max-width: 86%; align-self: flex-start; background: var(--bg); border-radius: 12px 12px 12px 4px; padding: 7px 11px; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.as-msg.me { align-self: flex-end; background: var(--accent, #7C6CE0); color: #fff; border-radius: 12px 12px 4px 12px; }
+.as-inputrow { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--outline-2); }
+.as-inputrow .inp { flex: 1; min-width: 0; }
+.as-inputrow .btn { padding: 6px 12px; font-size: 12px; flex: none; }
+
+/* ── 统一线条图标对齐 ── */
+.btn .ic, .icon-btn .ic, .ctx-menu .ic, .fab .ic { vertical-align: -3px; margin-right: 3px; }
+.ctx-menu .ic { vertical-align: -2.5px; }
+.modal-x .ic, .aigc-nx .ic, .back .ic, .send-btn .ic { display: block; margin: auto; }
+.aigc-soc-t .ic { vertical-align: -2.5px; margin-right: 2px; }
+.aigc-node-head .ic, .aigc-pal-btn .ic, .aigc-prj-cover .ic { display: block; }
+.home-empty .big .ic, .aigc-empty .big .ic { display: block; margin: 0 auto 6px; }

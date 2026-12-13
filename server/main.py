@@ -14,10 +14,12 @@ import sys
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote as _url_quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import chat_protocol  # noqa: E402
+import aigc as aigc_mod  # noqa: E402
 import engine  # noqa: E402
 import guard as guard_mod  # noqa: E402
 import importer as importer_mod  # noqa: E402
@@ -31,7 +33,7 @@ from settings import AppSettings  # noqa: E402
 from store import (ORIENTATION_META, RELATION_KINDS, SocietyStore,  # noqa: E402
                    to_character, to_relation, to_society)
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 
 # 路径解析（兼容三种运行形态）：
 #   1. 开发态  python server/main.py           → 一切相对项目根
@@ -63,6 +65,7 @@ _mime = {
 _store = SocietyStore(os.path.join(DATA_DIR, "societies"))
 _settings = AppSettings(os.path.join(DATA_DIR, "settings.json"))
 _catalog = ModelCatalog(_CATALOG_PATH, os.path.join(DATA_DIR, "catalog"))
+_aigc = aigc_mod.AigcStore(os.path.join(DATA_DIR, "aigc"))
 
 
 def lan_ip():
@@ -81,6 +84,21 @@ def _json_bytes(obj, pretty=False):
     if pretty:
         return json.dumps(obj, ensure_ascii=False, indent=2).encode("utf-8")
     return json.dumps(obj, ensure_ascii=False).encode("utf-8")
+
+
+def _looks_aigc(raw):
+    """轻探存档类型：顶层 schema=kith.aigc/1 即 AIGC 存档，其余按社会存档走。"""
+    head = (raw or "").lstrip()[:400]
+    return head.startswith("{") and '"kith.aigc/1"' in head
+
+
+def _disposition(fname):
+    """附件下载头。HTTP 头只允许 ASCII，中文文件名直接写进 filename=
+    会让 BaseHTTPRequestHandler 在 latin-1 编码时崩掉，整个响应半途而废；
+    这里按 RFC 5987 双写：ASCII 兜底 + filename*=UTF-8'' 百分号编码。"""
+    ascii_name = fname.encode("ascii", "ignore").decode("ascii").strip(". ") or "society"
+    return {"Content-Disposition":
+            f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{_url_quote(fname)}'}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -187,9 +205,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._sync_upload()
             if method == "GET" and path.startswith("/media/"):
                 return self._serve_media(path)
+            if method == "GET" and path == "/sync/aigc/elements":
+                return self._send_json({"elements": [aigc_mod.aigc_public(e) for e in _aigc.list_elements()]})
+            if method == "POST" and path == "/sync/aigc/to-society":
+                return self._aigc_to_society()
+            if method == "GET" and path == "/sync/aigc/archive":
+                return self._aigc_export()
+            if method == "POST" and path == "/sync/aigc/upload":
+                return self._aigc_import()
 
-            # 其余 API 仅限本机
-            if path.startswith("/api/") and not self._is_local():
+            # 其余 API 仅限本机；/api/sync-info 例外 —— 手机浏览器打开的 /sync
+            # 页面要靠它拿局域网地址，屏蔽它整个同步桥就死在「加载中…」
+            if path.startswith("/api/") and not self._is_local() and path != "/api/sync-info":
                 return self._send_error_json(403, "桌面 API 仅允许本机访问；手机同步请使用 /sync 页面")
 
             if path == "/api/societies":
@@ -197,6 +224,98 @@ class Handler(BaseHTTPRequestHandler):
                     return self._list_societies()
                 if method == "POST":
                     return self._create_society()
+            if path == "/api/aigc/config" and method == "GET":
+                return self._send_json({"channels": {k: aigc_mod.channel_conf(_settings, k) for k in aigc_mod.CHANNELS}})
+            if path == "/api/aigc/probe" and method == "POST":
+                body = self._read_json()
+                kind = body.get("kind") if body.get("kind") in aigc_mod.CHANNELS else "chat"
+                return self._send_json(aigc_mod.probe_channel(kind, body.get("baseUrl"), body.get("apiKey")))
+            if path == "/api/aigc/triple-probe" and method == "POST":
+                body = self._read_json()
+                return self._send_json(aigc_mod.probe_triple(body.get("baseUrl"), body.get("apiKey")))
+            if path == "/api/aigc/queue" and method == "GET":
+                return self._send_json(aigc_mod.queue_state())
+            if path == "/api/aigc/queue-position" and method == "POST":
+                body = self._read_json()
+                return self._send_json(aigc_mod.queue_position(str(body.get("title") or "")))
+            if path == "/api/aigc/projects" and method == "GET":
+                return self._send_json({"projects": _aigc.list_projects()})
+            if path == "/api/aigc/projects" and method == "POST":
+                body = self._read_json()
+                return self._send_json({"project": _aigc.create_project(str(body.get("name") or "").strip())})
+            if path == "/api/aigc/elements" and method == "GET":
+                return self._send_json({"elements": [aigc_mod.aigc_public(e) for e in _aigc.list_elements()]})
+            if path == "/api/aigc/elements/import" and method == "POST":
+                try:
+                    return self._send_json(aigc_mod.import_elements(_aigc, self._read_body().decode("utf-8", errors="replace")))
+                except ValueError as e:
+                    return self._send_error_json(400, str(e))
+            if path == "/api/aigc/elements/export" and method == "GET":
+                data = aigc_mod.export_elements(_aigc)
+                body = data.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Disposition", _disposition("elements.kith-elems.json"))
+                self.end_headers()
+                return self.wfile.write(body)
+            m_elx = re.match(r"^/api/aigc/elements/([\w-]+)/export$", path)
+            if m_elx and method == "GET":
+                try:
+                    data = aigc_mod.export_elements(_aigc, [m_elx.group(1)])
+                except (OSError, ValueError):
+                    return self._send_error_json(404, "元素不存在")
+                fname = "element.kith-elems.json"
+                try:
+                    t = json.loads(data)["elements"][0].get("title") or ""
+                    safe = "".join(ch for ch in t if ch.isalnum() or ch in "_- ")[:20].strip()
+                    if safe:
+                        fname = safe + ".kith-elems.json"
+                except (ValueError, IndexError, KeyError, TypeError):
+                    pass
+                body = data.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Content-Disposition", _disposition(fname))
+                self.end_headers()
+                return self.wfile.write(body)
+            if path == "/api/aigc/generate" and method == "POST":
+                return self._aigc_generate()
+            if path == "/api/aigc/to-society" and method == "POST":
+                return self._aigc_to_society()
+            if path == "/api/aigc/from-society" and method == "POST":
+                return self._aigc_from_society()
+            if path == "/api/aigc/export" and method == "GET":
+                return self._aigc_export()
+            if path == "/api/aigc/import" and method == "POST":
+                return self._aigc_import()
+            m2 = re.match(r"^/api/aigc/(projects|elements)/([\w-]+)$", path)
+            if m2:
+                kind, eid = m2.group(1), m2.group(2)
+                if kind == "projects":
+                    if method == "GET":
+                        try:
+                            return self._send_json(_aigc.load_project(eid))
+                        except (OSError, ValueError):
+                            return self._send_error_json(404, "画布不存在")
+                    if method == "PUT":
+                        body = self._read_json()
+                        doc = {"id": eid, "name": str(body.get("name") or "").strip() or "未命名画布",
+                               "nodes": body.get("nodes") or [], "links": body.get("links") or []}
+                        _aigc.save_project_doc(doc)
+                        return self._send_json({"ok": True})
+                    if method == "DELETE":
+                        return self._send_json({"ok": _aigc.delete_project(eid)})
+                else:
+                    if method == "DELETE":
+                        return self._send_json({"ok": _aigc.delete_element(eid)})
+                    if method == "PUT":
+                        body = self._read_json()
+                        try:
+                            return self._send_json({"element": aigc_mod.rename_element(_aigc, eid, str(body.get("title") or ""))})
+                        except ValueError as e:
+                            return self._send_error_json(404, str(e))
             m = self._re_society(path)
             if m:
                 sid, rest = m
@@ -228,6 +347,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._delete_thread(sid, rest.split("/", 1)[1])
                 if method == "POST" and rest == "narrate":
                     return self._narrate(sid)
+                if method == "POST" and rest == "narrate-apply":
+                    return self._narrate_apply(sid)
                 if method == "POST" and rest.startswith("chat/") and rest.endswith("/send"):
                     cid = rest[len("chat/"):-len("/send")]
                     return self._chat_send(sid, cid)
@@ -337,13 +458,16 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, body, ctype, extra)
 
     def _serve_media(self, path):
-        # /media/{sid}/{file...}
+        # /media/{sid}/{file...}；sid 为 aigc 时取 AIGC 元素媒体
         parts = path[len("/media/"):].split("/")
         if len(parts) < 2:
             return self._send_error_json(404, "路径不合法")
         sid = urllib.parse.unquote(parts[0])
         fname = "/".join(urllib.parse.unquote(p) for p in parts[1:])
-        base = os.path.abspath(self.store.society_dir(sid))
+        if sid == "aigc":
+            base = os.path.abspath(_aigc.media_path())
+        else:
+            base = os.path.abspath(self.store.society_dir(sid))
         full = os.path.abspath(os.path.join(base, fname))
         if not full.startswith(base) or not os.path.isfile(full):
             return self._send_error_json(404, "文件不存在")
@@ -509,11 +633,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_error_json(404, "社会不存在")
         bundle = self.store.load(sid)
         fname = safe_file_name(bundle["society"]["name"] if bundle else sid, sid) + ".kith.json"
-        self._send(200, raw.encode("utf-8"), "application/json; charset=utf-8",
-                   {"Content-Disposition": f'attachment; filename="{fname}"'})
+        self._send(200, raw.encode("utf-8"), "application/json; charset=utf-8", _disposition(fname))
 
     def _import_archive(self):
         raw = self._read_body().decode("utf-8", errors="replace")
+        # 存档格式自动区分：kith.aigc/1 走 AIGC 模式，其余按社会存档处理
+        if _looks_aigc(raw):
+            return self._aigc_import()
         society = self.store.import_archive(raw)
         return self._send_json({"society": society})
 
@@ -781,40 +907,58 @@ class Handler(BaseHTTPRequestHandler):
             need_new_npc=bool(body.get("needNewNpc")),
             max_new_npcs=int(body.get("maxNewNpcs") or 2))
         if outcome["ok"]:
-            # 持久化
-            if outcome["newCharacters"]:
-                chars = bundle["characters"] + outcome["newCharacters"]
-                self.store.save_characters(sid, chars)
-            if outcome["newRelations"]:
-                rels = bundle["relations"] + outcome["newRelations"]
-                self.store.save_relations(sid, rels)
-            self.store.save_plot(sid, outcome["plot"])
-            self.store.append_logs(sid, outcome["logs"])
-            # 旁白叙述单独存一条会话（__narrator__），保证日志之外还能回看；
-            # chatIds 已把它从人物会话列表里排除
-            narrative = outcome.get("narrative") or ""
-            if narrative:
-                self.store.append_message(sid, self.NARRATOR_THREAD, {
-                    "id": new_id("msg"), "role": "NARRATOR", "charId": self.NARRATOR_THREAD,
-                    "segments": [{"type": "text", "content": narrative}], "raw": narrative,
-                    "ts": now_ms(), "status": "DONE", "modelLabel": "",
-                    "tokensIn": outcome.get("inputTokens") or 0,
-                    "tokensOut": outcome.get("outputTokens") or 0,
-                    "costUsd": outcome.get("costUsd") or 0.0, "error": "", "attachment": "",
-                })
-            # 本地审核（可选，默认关）：对旁白叙述跑最低层次体检。未通过也保留
-            # 内容并写日志（绝不静默丢弃），只给用户明确提示。桌面端不做
-            # Qwen3Guard 模型分类（那是安卓端 MediaPipe 端上推理的能力）。
+            # preview 模式：只生成不落地，由前端展示「保存 / 重新生成」后再调 narrate-apply
+            if not body.get("preview"):
+                self._persist_outcome(sid, bundle, outcome)
             if self.settings.state.get("guardEnabled"):
-                guard_err = guard_mod.sanity_check(narrative)
+                guard_err = guard_mod.sanity_check(outcome.get("narrative") or "")
                 if guard_err is not None:
-                    self.store.append_logs(sid, [engine.make_log(
-                        "SYSTEM", "审核", "旁白内容未通过本地体检",
-                        detail=f"{guard_err}\n原文已保留在旁白会话中")])
                     outcome["guardNotice"] = f"⚠️ {guard_err}"
         else:
             self.store.append_logs(sid, outcome["logs"])
         self._sse_send({"type": "done", "outcome": outcome})
+
+    def _narrate_apply(self, sid):
+        """把一次预览的推进结果落库。outcome 由 narrate(preview) 生成后原样回传。"""
+        body = self._read_json()
+        outcome = body.get("outcome") or {}
+        if not outcome.get("ok"):
+            return self._send_error_json(400, "这份推进结果不可用，请重新生成")
+        bundle = self.store.load(sid)
+        if not bundle:
+            return self._send_error_json(404, "社会不存在")
+        self._persist_outcome(sid, bundle, outcome)
+        return self._send_json({"ok": True})
+
+    def _persist_outcome(self, sid, bundle, outcome):
+        if outcome["newCharacters"]:
+            chars = bundle["characters"] + outcome["newCharacters"]
+            self.store.save_characters(sid, chars)
+        if outcome["newRelations"]:
+            rels = bundle["relations"] + outcome["newRelations"]
+            self.store.save_relations(sid, rels)
+        self.store.save_plot(sid, outcome["plot"])
+        self.store.append_logs(sid, outcome["logs"])
+        # 旁白叙述单独存一条会话（__narrator__），保证日志之外还能回看；
+        # chatIds 已把它从人物会话列表里排除
+        narrative = outcome.get("narrative") or ""
+        if narrative:
+            self.store.append_message(sid, self.NARRATOR_THREAD, {
+                "id": new_id("msg"), "role": "NARRATOR", "charId": self.NARRATOR_THREAD,
+                "segments": [{"type": "text", "content": narrative}], "raw": narrative,
+                "ts": now_ms(), "status": "DONE", "modelLabel": "",
+                "tokensIn": outcome.get("inputTokens") or 0,
+                "tokensOut": outcome.get("outputTokens") or 0,
+                "costUsd": outcome.get("costUsd") or 0.0, "error": "", "attachment": "",
+            })
+        # 本地审核（可选，默认关）：对旁白叙述跑最低层次体检。未通过也保留
+        # 内容并写日志（绝不静默丢弃），只给用户明确提示。
+        if self.settings.state.get("guardEnabled"):
+            guard_err = guard_mod.sanity_check(narrative)
+            if guard_err is not None:
+                self.store.append_logs(sid, [engine.make_log(
+                    "SYSTEM", "审核", "旁白内容未通过本地体检",
+                    detail=f"{guard_err}\n原文已保留在旁白会话中")])
 
     def _godview(self, sid):
         body = self._read_json()
@@ -917,6 +1061,86 @@ class Handler(BaseHTTPRequestHandler):
         ref = self.store.save_media(sid, data, ext)
         return self._send_json({"url": ref})
 
+    # ── AIGC 梳理模式 ──
+    def _aigc_generate(self):
+        body = self._read_json()
+        kind = body.get("kind")
+        if kind not in aigc_mod.CHANNELS:
+            return self._send_error_json(400, "kind 必须是 chat / image / video")
+        try:
+            el = aigc_mod.generate(_aigc, _settings, kind, body)
+        except ValueError as e:
+            return self._send_error_json(400, str(e))
+        return self._send_json({"element": aigc_mod.aigc_public(el)})
+
+    def _aigc_to_society(self):
+        """把画布元素收编进社会：图片/视频元素→带头像的人物，文本元素→以文本为人设的人物。"""
+        body = self._read_json()
+        el = _aigc.get_element(str(body.get("elementId") or ""))
+        if not el:
+            return self._send_error_json(404, "元素不存在")
+        sid = str(body.get("societyId") or "")
+        bundle = self.store.load(sid)
+        if not bundle:
+            return self._send_error_json(404, "社会不存在")
+        name = (body.get("name") or "").strip() or (el.get("title") or "").strip() or "画布来客"
+        persona = (body.get("persona") or "").strip()
+        ch = {
+            "name": name,
+            "oneLiner": (persona or (el.get("text") if el.get("kind") == "text" else "") or el.get("prompt") or "")[:80],
+            "personality": persona or (el.get("text") if el.get("kind") == "text" else "") or el.get("prompt") or "",
+            "background": el.get("text") or "",
+            "appearance": el.get("prompt") if el.get("kind") == "image" else "",
+            "importance": "SUPPORTING", "isGenerated": True,
+        }
+        mf = el.get("mediaFile")
+        if mf and el.get("kind") in ("image", "video", "character"):
+            p = os.path.join(_aigc.media_path(), os.path.basename(mf))
+            if os.path.isfile(p):
+                with open(p, "rb") as f:
+                    data = f.read()
+                ext = os.path.splitext(mf)[1].lstrip(".") or "png"
+                ch["avatarUrl"] = self.store.save_media(sid, data, ext if ext in ("png", "jpg", "webp", "gif") else "png")
+        ch = to_character(ch)
+        now = now_ms()
+        ch["id"] = new_id("chr")
+        ch["createdAt"] = ch["updatedAt"] = now
+        characters = bundle["characters"] + [ch]
+        self.store.save_characters(sid, characters)
+        self.store.append_log(sid, engine.make_log("SYSTEM", "系统", f"AIGC 元素入社会「{name}」",
+                                                   detail=f"元素 {el['id']}（{el.get('kind')}）→ 人物 {ch['id']}"))
+        el["societyRef"] = {"societyId": sid, "characterId": ch["id"]}
+        _aigc.save_element(el)
+        return self._send_json({"character": ch, "element": aigc_mod.aigc_public(el)})
+
+    def _aigc_from_society(self):
+        """把已有社会人物提取成画布元素，可再参与生成。"""
+        body = self._read_json()
+        sid, cid = str(body.get("societyId") or ""), str(body.get("characterId") or "")
+        bundle = self.store.load(sid)
+        if not bundle:
+            return self._send_error_json(404, "社会不存在")
+        c = next((x for x in bundle["characters"] if x["id"] == cid), None)
+        if not c:
+            return self._send_error_json(404, "人物不存在")
+        el = {"kind": "character", "title": c.get("name", "人物"),
+              "prompt": c.get("appearance") or "",
+              "text": "\n".join(x for x in (c.get("oneLiner"), c.get("personality"),
+                                            c.get("background"), c.get("speechStyle")) if x),
+              "model": "Kith人物", "origin": "society",
+              "societyRef": {"societyId": sid, "characterId": cid}}
+        av = c.get("avatarUrl") or ""
+        src = self.store.resolve_media(sid, av) if av.startswith("media/") else None
+        if src and os.path.isfile(src):
+            ext = os.path.splitext(src)[1].lstrip(".") or "png"
+            name = f"elm_{now_ms()}_{new_id('s').split('_')[-1]}.{ext}"
+            with open(src, "rb") as f:
+                data = f.read()
+            with open(os.path.join(_aigc.media_path(), name), "wb") as f:
+                f.write(data)
+            el["mediaFile"] = name
+        return self._send_json({"element": aigc_mod.aigc_public(_aigc.save_element(el))})
+
     # ── 设置 ──
     def _put_settings(self):
         body = self._read_json()
@@ -926,7 +1150,12 @@ class Handler(BaseHTTPRequestHandler):
                             "narratorAutoLinkRelations", "godViewEnabled", "graphLayout",
                             "themeMode", "usdToCnyRate", "autoNarratorOnEnter",
                             "catalogUrl", "catalogRefreshedAt", "guardEnabled",
-                            "guardUnderSpecNoticeShown")}
+                            "guardUnderSpecNoticeShown",
+                            "aigcChatBase", "aigcChatKey", "aigcChatModel",
+                            "aigcImageBase", "aigcImageKey", "aigcImageModel",
+                            "aigcVideoBase", "aigcVideoKey", "aigcVideoModel",
+                            "aigcTripleEnabled", "aigcTripleBase", "aigcTripleKey",
+                            "aigcTripleChatModel", "aigcTripleImageModel", "aigcTripleVideoModel")}
         if isinstance(body.get("savedModels"), list):
             self.settings.state["savedModels"] = body["savedModels"]
         self.settings.update(**allowed)
@@ -1000,16 +1229,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_error_json(404, "社会不存在")
         bundle = self.store.load(sid)
         fname = safe_file_name((bundle or {}).get("society", {}).get("name", sid), sid) + ".kith.json"
-        self._send(200, raw.encode("utf-8"), "application/json; charset=utf-8",
-                   {"Content-Disposition": f'attachment; filename="{fname}"'})
+        self._send(200, raw.encode("utf-8"), "application/json; charset=utf-8", _disposition(fname))
 
     def _sync_upload(self):
         raw = self._read_body().decode("utf-8", errors="replace")
+        # 统一入口：两种存档格式（社会 / AIGC）按顶层 schema 自动分流
+        if _looks_aigc(raw):
+            return self._aigc_import()
         try:
             society = self.store.import_archive(raw)
         except ValueError as e:
             return self._send_error_json(400, str(e))
         return self._send_json({"ok": True, "name": society["name"], "id": society["id"]})
+
+    # ── AIGC 存档 ──
+    def _aigc_export(self):
+        import time as _t
+        raw = aigc_mod.export_archive(_aigc)
+        fname = "Kith-AIGC_" + _t.strftime("%Y%m%d_%H%M") + ".kith-aigc.json"
+        self._send(200, raw.encode("utf-8"), "application/json; charset=utf-8", _disposition(fname))
+
+    def _aigc_import(self):
+        raw = self._read_body().decode("utf-8", errors="replace")
+        try:
+            r = aigc_mod.import_archive(_aigc, raw)
+        except ValueError as e:
+            return self._send_error_json(400, str(e))
+        return self._send_json({"ok": True, **r})
 
 
 def serve(port):

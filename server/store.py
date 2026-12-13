@@ -19,6 +19,9 @@ from kcore import new_id, now_ms, safe_file_name
 
 ARCHIVE_SCHEMA = "kith.society/1"
 APP_VERSION = "Kith Desktop 0.1.0"
+# 旁白叙述会话的固定 id（与安卓端 SocietyViewModel.NARRATOR_THREAD 一致）。
+# 存档导入重映射人物 id 时，这条特殊会话必须原样保留。
+NARRATOR_THREAD = "__narrator__"
 
 ORIENTATION_META = {
     "BG": {"code": "bg", "label": "异性向"}, "BL": {"code": "bl", "label": "耽美向"},
@@ -657,10 +660,29 @@ class SocietyStore:
         society["createdAt"] = now_ms()
         society["updatedAt"] = now_ms()
 
-        # 封面随档同步：coverData(data URI) 落到本机 media；裸 coverUrl 只接受 http/data 远程引用
+        # 封面随档同步：
+        #   - 安卓端导出把封面放进顶层 coverImageB64（裸 base64，NO_WRAP）；
+        #   - 旧格式 coverData 是 data URI；两者都落一份文件到本机 media，
+        #     再把 society.coverImage 指向新文件名。
+        #   注意：必须写 coverImage 而不是 coverUrl —— society_json 只序列化
+        #     coverImage，写 coverUrl 会在落盘时被静默丢掉（旧版封面丢失的根因）。
         src = root["society"] if isinstance(root.get("society"), dict) else {}
+        b64_raw = root.get("coverImageB64")
         cover_data = src.get("coverData")
-        if isinstance(cover_data, str) and cover_data.startswith("data:image"):
+        if isinstance(b64_raw, str) and b64_raw.strip():
+            import base64 as _b64
+            try:
+                old_name = s(src, "coverImage")
+                ext = old_name.rsplit(".", 1)[-1].lower() if "." in old_name else "png"
+                if ext not in ("png", "jpg", "jpeg", "webp", "gif"):
+                    ext = "png"
+                if ext == "jpeg":
+                    ext = "jpg"
+                ref = self.save_media(new_id_, _b64.b64decode(b64_raw), ext)
+                society["coverImage"] = ref.split("/")[-1]
+            except (ValueError, TypeError):
+                pass  # 封面数据损坏不拦导入，回退程序化渐变
+        elif isinstance(cover_data, str) and cover_data.startswith("data:image"):
             import base64 as _b64
             header, b64 = cover_data.split(",", 1)
             ext = "png"
@@ -670,10 +692,7 @@ class SocietyStore:
                 ext = "webp"
             elif "gif" in header:
                 ext = "gif"
-            society["coverUrl"] = self.save_media(new_id_, _b64.b64decode(b64), ext)
-        else:
-            cv = s(src, "coverUrl")
-            society["coverUrl"] = cv if cv.startswith(("http://", "https://", "data:")) else ""
+            society["coverImage"] = self.save_media(new_id_, _b64.b64decode(b64), ext).split("/")[-1]
 
         characters = []
         for c in root.get("characters") or []:
@@ -715,7 +734,12 @@ class SocietyStore:
             chat_dir = os.path.join(dirp, "chats")
             os.makedirs(chat_dir, exist_ok=True)
             for old_cid, msgs in chats.items():
-                new_cid = id_map.get(old_cid)
+                # 旁白会话（__narrator__）不参与人物 id 重映射，原样保留；
+                # 其余会话键必须是存档里的人物 id，接不上就丢弃
+                if old_cid == NARRATOR_THREAD:
+                    new_cid = NARRATOR_THREAD
+                else:
+                    new_cid = id_map.get(old_cid)
                 if not new_cid or not isinstance(msgs, list):
                     continue
                 out_msgs = []

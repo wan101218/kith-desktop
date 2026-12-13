@@ -34,6 +34,14 @@ DEFAULTS = {
     "guardUnderSpecNoticeShown": False,
     # 桌面端自有字段：内置接入点只种一次（与安卓端 KEY_BUILTIN_SEEDED 语义一致）
     "builtinSeeded": False,
+    # AIGC 梳理模式：三个生成通道各自独立接入（对话/生图/生视频），无三合一特殊入口
+    "aigcChatBase": "", "aigcChatKey": "", "aigcChatModel": "",
+    "aigcImageBase": "", "aigcImageKey": "", "aigcImageModel": "",
+    "aigcVideoBase": "", "aigcVideoKey": "", "aigcVideoModel": "",
+    # 本机三合一（ciyue 网关）：一个地址同时供三种生成；启用后各通道缺的 Base/Key/Model 由它补齐
+    "aigcTripleEnabled": False,
+    "aigcTripleBase": "", "aigcTripleKey": "",
+    "aigcTripleChatModel": "", "aigcTripleImageModel": "", "aigcTripleVideoModel": "",
 }
 
 # 内置云舟生图接入点：预置厂商与地址省去手输，Key 留空由用户填自己的

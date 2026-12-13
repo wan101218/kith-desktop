@@ -134,7 +134,36 @@ function openModal(html, opts) {
   mask.close = () => mask.remove();
   return mask;
 }
-function modalHead(title) { return `<div class="modal-head"><h3>${esc(title)}</h3><button class="modal-x" onclick="this.closest('.modal-mask').remove()">✕</button></div>`; }
+function modalHead(title) { return `<div class="modal-head"><h3>${esc(title)}</h3><button class="modal-x" onclick="this.closest('.modal-mask').remove()">${ic("close")}</button></div>`; }
+
+/* ── 图标 ────────────────────────────────────
+   全应用统一的 24px 线条图标（stroke 用 currentColor，随按钮变色）。
+   ic("name", size) 返回内联 SVG；替代原先混杂的 emoji / 字符图标。 */
+const ICON_PATHS = {
+  spark: '<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  text: '<path d="M5.5 6.5h13M12 6.5v11M9 17.5h6"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.8" r="1.6"/><path d="M4.5 17.2l4.3-4.3 3 3 3.4-3.4 4.3 4.3"/>',
+  video: '<rect x="3" y="5.5" width="13" height="13" rx="2.5"/><path d="M16 10.2l5-2.9v9.4l-5-2.9z"/>',
+  chat: '<path d="M20 13.7a2.3 2.3 0 0 1-2.3 2.3H9.4L4 20.2V6.3A2.3 2.3 0 0 1 6.3 4h11.4A2.3 2.3 0 0 1 20 6.3z"/>',
+  element: '<path d="M12 3.5l6.8 8.5-6.8 8.5-6.8-8.5z"/><path d="M5.2 12h13.6"/>',
+  gear: '<circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/>',
+  users: '<circle cx="9.2" cy="8.6" r="3.1"/><path d="M3.6 19.2c.6-3 2.9-4.8 5.6-4.8s5 1.8 5.6 4.8"/><path d="M15.4 5.9a3.1 3.1 0 0 1 0 5.4M17.3 14.9c1.8.8 2.8 2.2 3.1 4.3"/>',
+  download: '<path d="M12 4.5v9.5M8.2 10.7l3.8 3.8 3.8-3.8"/><path d="M4.8 19.5h14.4"/>',
+  upload: '<path d="M12 14.5V5M8.2 8.3L12 4.5l3.8 3.8"/><path d="M4.8 19.5h14.4"/>',
+  sync: '<path d="M4.5 9.8a7.6 7.6 0 0 1 12.9-3.2L19.5 8.7"/><path d="M19.5 4.2v4.5H15"/><path d="M19.5 14.2a7.6 7.6 0 0 1-12.9 3.2l-2.1-2.1"/><path d="M4.5 19.8v-4.5H9"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  back: '<path d="M19 12H5.5M11.5 6L5.5 12l6 6"/>',
+  trash: '<path d="M4.5 6.5h15M9.7 6.2V4.6h4.6v1.6M6.8 6.5l.8 13.1h8.8l.8-13.1M10.1 10.2v6M13.9 10.2v6"/>',
+  pencil: '<path d="M14.8 5.3l3.9 3.9M4.2 19.8l1-3.9L16.4 4.7a1.9 1.9 0 0 1 2.9 2.9L8.1 18.8z"/>',
+  globe: '<circle cx="12" cy="12" r="8.3"/><path d="M3.7 12h16.6M12 3.7c2.5 2.3 3.9 5.1 3.9 8.3s-1.4 6-3.9 8.3c-2.5-2.3-3.9-5.1-3.9-8.3s1.4-6 3.9-8.3z"/>',
+  play: '<path d="M8.5 5.8l9.5 6.2-9.5 6.2z"/>',
+  save: '<path d="M5 5.5h11l3 3v10h-14z"/><path d="M8.5 5.5V10h6V5.5M8 19v-5h8v5"/>',
+  redo: '<path d="M4.5 12a7.5 7.5 0 1 1 2.2 5.3"/><path d="M4.5 21v-4.5H9"/>',
+};
+function ic(n, s = 15) {
+  return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[n] || ""}</svg>`;
+}
 
 /* ── 全局状态与路由 ─────────────────────────── */
 const S = { settings: null, templates: null, vendors: [], bundle: null, graphView: null };
@@ -158,6 +187,16 @@ function applyTheme() {
   document.documentElement.dataset.theme = (mode === "DARK" || (mode === "SYSTEM" && sysDark)) ? "dark" : "light";
 }
 function goto(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+/* 页面历史栈：goBack 回到进入本页之前的页面（如 设置→返回 仍在 AIGC），栈空才落 fallback */
+let HIST = [], _histLock = false;
+function goBack(fb) {
+  if (HIST.length >= 2) {
+    HIST.pop();
+    const prev = HIST[HIST.length - 1];
+    _histLock = true;
+    if (location.hash === prev) { _histLock = false; route(); } else location.hash = prev;
+  } else goto(fb || "#/");
+}
 // 「跟随系统」主题：系统深浅切换时立即生效（与安卓端 MainActivity 的设置流订阅同语义）
 if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (S.settings && S.settings.themeMode === "SYSTEM") applyTheme(); });
 // 弹出小菜单的统一外点关闭（CharsTab 的 ＋ 菜单等）
@@ -171,16 +210,30 @@ if (!window._popMenuCloser) {
 
 async function route() {
   const h = location.hash || "#/";
+  if (_histLock) _histLock = false;
+  else if (HIST[HIST.length - 1] !== h) { HIST.push(h); if (HIST.length > 60) HIST.splice(0, HIST.length - 60); }
   const app = $("#app");
   const mM = /^#\/society\/([\w-]+)$/.exec(h);
   const mC = /^#\/chat\/([\w-]+)\/([\w-]+)$/.exec(h);
+  const mA = /^#\/aigc\/([\w-]+)$/.exec(h);
   if (mC) return ChatView(mC[1], mC[2]);
   if (mM) return SocietyView(mM[1]);
+  if (mA) return AigcCanvasView(mA[1]);
+  if (h === "#/aigc") return AigcView();
   if (h === "#/settings") return SettingsView();
   return HomeView();
 }
 
 /* ── 首页 ──────────────────────────────────── */
+// 从 Content-Disposition 里取下载文件名：优先 RFC 5987 的 filename*=UTF-8''
+// （中文社会名），退回 ASCII 的 filename="..." 兜底
+function dispositionName(resp) {
+  const cd = resp.headers.get("Content-Disposition") || "";
+  const star = /filename\*=UTF-8''([^;\s]+)/i.exec(cd);
+  if (star) { try { return decodeURIComponent(star[1]); } catch (e) { } }
+  const plain = /filename="([^"]+)"/.exec(cd);
+  return plain ? plain[1] : "";
+}
 async function HomeView() {
   const app = $("#app");
   app.innerHTML = `<div class="page"><div class="home-wrap">
@@ -188,23 +241,30 @@ async function HomeView() {
       <div class="brandline"><div class="brand-logo">K</div>
         <div><h1>Kith</h1><div class="sub">造一个社会，看它自己活起来</div></div></div>
       <div style="display:flex;gap:8px">
-        <button class="btn btn-ghost" id="btn-import">⬓ 导入</button>
-        <button class="btn btn-amber" id="btn-sync">⇄ 手机同步</button>
-        <button class="btn btn-ghost" onclick="goto('#/settings')">⚙ 设置</button>
+        <button class="btn btn-ink" onclick="goto('#/aigc')">${ic("spark")} AIGC 梳理</button>
+        <button class="btn btn-ghost" id="btn-import">${ic("upload")} 导入</button>
+        <button class="btn btn-amber" id="btn-sync">${ic("sync")} 手机同步</button>
+        <button class="btn btn-ghost" onclick="goto('#/settings')">${ic("gear")} 设置</button>
       </div></div>
     <div class="home-stats" id="home-stats"></div>
     <div class="soc-grid" id="soc-grid"></div>
     <div class="home-empty" id="home-empty" style="display:none">
-      <div class="big">🌐</div>还没有社会。<br>新建一个，或从手机导入一份存档 —— 局域网同步见「设置」。</div>
+      <div class="big">${ic("globe", 40)}</div>还没有社会。<br>新建一个，或从手机导入一份存档 —— 局域网同步见「设置」。</div>
   </div>
-  <button class="fab" id="fab-new">＋ 新建社会</button>
+  <button class="fab" id="fab-new">${ic("plus", 18)} 新建社会</button>
   <input type="file" id="import-file" accept=".json,application/json" style="display:none"></div>`;
   $("#fab-new").onclick = () => CreateWizard();
   $("#btn-sync").onclick = () => SyncModal();
   $("#btn-import").onclick = () => $("#import-file").click();
   $("#import-file").onchange = async e => {
     const f = e.target.files[0]; if (!f) return; e.target.value = "";
-    try { const text = await f.text(); const d = await apiPost("/api/import", text); toast(`已导入「${d.society.name}」`); loadHome(); }
+    try {
+      const text = await f.text();
+      const d = await apiPost("/api/import", text);
+      // /api/import 按存档 schema 自动分流：社会存档返回 society，AIGC 存档返回统计
+      toast(d.society ? `已导入「${d.society.name}」` : `已导入 AIGC 存档（${d.projects} 画布 · ${d.elements} 元素）`);
+      loadHome();
+    }
     catch (err) { toast(err.message, true); }
   };
   loadHome();
@@ -212,9 +272,8 @@ async function HomeView() {
 async function exportSociety(id) {
   try {
     const resp = await fetch(`/api/societies/${id}/export`); const blob = await resp.blob();
-    const cd = resp.headers.get("Content-Disposition") || ""; const m = /filename="(.+)"/.exec(cd);
     const url = URL.createObjectURL(blob); const el = document.createElement("a");
-    el.href = url; el.download = m ? m[1] : "society.kith.json"; el.click(); URL.revokeObjectURL(url);
+    el.href = url; el.download = dispositionName(resp) || "society.kith.json"; el.click(); URL.revokeObjectURL(url);
     toast("已导出存档");
   } catch (err) { toast(err.message, true); }
 }
@@ -228,7 +287,8 @@ async function loadHome() {
   window._socSummaries = d.societies;
   $("#soc-grid").innerHTML = d.societies.map(s => {
     const h = Math.abs(s.coverSeed || fnv1a(s.id)) % 360, h2 = (h + 70) % 360;
-    const coverStyle = s.coverUrl
+    // 索引里只有 coverImage（media 裸文件名）；coverUrl 是旧桌面字段，现在不会出现
+    const coverStyle = s.coverImage
       ? `background-image:url('${esc(mediaSrc(s.id, 'media/' + s.coverImage))}');background-size:cover;background-position:center`
       : `background:linear-gradient(135deg,hsl(${h},52%,62%),hsl(${h2},48%,38%))`;
     return `<div class="soc-card" data-id="${s.id}">
@@ -249,9 +309,9 @@ function socMenu(e, id) {
   $$(".ctx-menu").forEach(x => x.remove());
   const summary = (window._socSummaries || []).find(x => x.id === id) || {};
   const menu = document.createElement("div"); menu.className = "ctx-menu";
-  menu.innerHTML = `<button data-a="open">✦ 打开</button><button data-a="cover">🖼 更换封面</button>` +
-    (summary.coverImage ? `<button data-a="cover-rm">🗑 移除封面</button>` : "") +
-    `<button data-a="export">⬓ 导出存档</button><button data-a="sync">⇄ 手机同步</button><button class="danger" data-a="del">✕ 删除…</button>`;
+  menu.innerHTML = `<button data-a="open">${ic("spark")} 打开</button><button data-a="cover">${ic("image")} 更换封面</button>` +
+    (summary.coverImage ? `<button data-a="cover-rm">${ic("trash")} 移除封面</button>` : "") +
+    `<button data-a="export">${ic("download")} 导出存档</button><button data-a="sync">${ic("sync")} 手机同步</button><button class="danger" data-a="del">${ic("trash")} 删除…</button>`;
   document.body.appendChild(menu);
   menu.style.left = Math.min(e.clientX, innerWidth - 180) + "px"; menu.style.top = e.clientY + 6 + "px";
   menu.addEventListener("click", async ev => {
@@ -294,20 +354,20 @@ async function pickCover(sid, onDone) {
 async function SyncModal() {
   const info = await apiGet("/api/sync-info").catch(() => ({ lanUrl: "", ip: "" }));
   const list = await apiGet("/sync/list").catch(() => ({ societies: [] }));
-  const mask = openModal(`${modalHead("手机 ⇄ 电脑 数据互通")}<div class="modal-body" id="sync-body"></div>`);
+  const mask = openModal(`${modalHead("存档同步")}<div class="modal-body" id="sync-body"></div>`);
   const body = $("#sync-body", mask);
   body.innerHTML = `
-    <div class="field"><label>手机浏览器打开这个地址（需与电脑连同一 Wi-Fi）</label>
+    <div class="field"><label>另一台设备打开这个地址（需连同一 Wi-Fi；手机 App 里的「同步桥」也填它）</label>
       <div style="display:flex;gap:8px">
         <input class="inp" id="sync-url" readonly value="${esc(info.lanUrl || "")}" style="font-weight:700;color:var(--amber-deep)">
         <button class="btn btn-ink" id="sync-copy" style="flex:none">复制</button>
         <button class="btn btn-ghost" id="sync-open" style="flex:none">打开页面</button></div></div>
-    <div class="field"><label>从手机导出的存档文件导入电脑</label>
-      <button class="btn btn-ghost" id="sync-up">⬓ 选择 .kith.json 文件</button>
+    <div class="field"><label>导入存档文件（社会 / AIGC 自动识别）</label>
+      <button class="btn btn-ghost" id="sync-up">${ic("upload")} 选择存档文件</button>
       <input type="file" id="sync-file" accept=".json,application/json" style="display:none"></div>
-    <div class="field"><label>电脑上的社会（下载存档后可在手机 Kith 首页导入）</label>
+    <div class="field"><label>存档列表</label>
       <div id="sync-list"></div></div>
-    <div class="muted">双端约定：导入总是生成新副本，不覆盖已有社会；封面会随存档（coverData）一起同步。</div>`;
+    <div class="muted">统一存档：导入总是生成新副本，不覆盖已有内容；封面随存档一起同步。</div>`;
   $("#sync-copy", body).onclick = async () => {
     try { await navigator.clipboard.writeText(info.lanUrl || ""); toast("已复制"); }
     catch (e) { $("#sync-url", body).select(); document.execCommand("copy"); toast("已复制"); }
@@ -322,14 +382,15 @@ async function SyncModal() {
       const r = await fetch("/sync/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: text });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "导入失败");
-      toast(`已导入「${d.name}」`); mask.remove(); loadHome();
+      toast(d.name ? `已导入「${d.name}」` : `已导入 AIGC 存档（${d.elements} 个元素）`);
+      mask.remove(); loadHome();
     } catch (err) { toast(err.message, true); }
   };
   $("#sync-list", body).innerHTML = list.societies.length ? list.societies.map(s => `
     <div class="set-row" style="border-bottom:1px solid var(--outline-2)">
       <div class="info"><b>${esc(s.name)}</b><span>${s.characterCount} 人 · ${s.relationCount} 关</span></div>
-      <button class="btn btn-ghost" data-dl="${s.id}">⬓ 下载</button></div>`).join("")
-    : '<div class="empty-note">电脑上还没有社会</div>';
+      <button class="btn btn-ghost" data-dl="${s.id}">${ic("download")} 下载存档</button></div>`).join("")
+    : '<div class="empty-note">还没有存档</div>';
   $$("[data-dl]", body).forEach(b => b.onclick = () => downloadArchive(`/sync/download/${b.dataset.dl}`));
 }
 
@@ -337,11 +398,9 @@ async function downloadArchive(url) {
   try {
     const resp = await fetch(url);
     const blob = await resp.blob();
-    const cd = resp.headers.get("Content-Disposition") || "";
-    const m = /filename="(.+)"/.exec(cd);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = m ? m[1] : "society.kith.json";
+    a.download = dispositionName(resp) || "society.kith.json";
     a.click();
     URL.revokeObjectURL(a.href);
   } catch (err) { toast(err.message, true); }
@@ -354,7 +413,7 @@ function CreateWizard() {
   const miniChars = [];
   const mask = openModal(`${modalHead("新建社会")}<div class="modal-body" id="cw-body"></div>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="this.closest('.modal-mask').remove()">取消</button>
-    <button class="btn btn-ink" id="cw-create">✦ 创建社会</button></div>`, { wide: true });
+    <button class="btn btn-ink" id="cw-create">${ic("spark")} 创建社会</button></div>`, { wide: true });
   const body = $("#cw-body", mask);
   function render() {
     body.innerHTML = `
@@ -365,7 +424,7 @@ function CreateWizard() {
       <div class="field"><label>剧情走向</label><textarea class="inp" id="cw-plot" rows="3" placeholder="主线往哪个方向走？">${esc(tpl.plotDirection)}</textarea></div>
       <div class="field"><label>题材标签</label><div class="trope-box" id="cw-tropes">${T.tropes.map(t => `<span class="chip click ${tpl.tropes.includes(t) ? "on" : ""}" data-t="${esc(t)}">${esc(t)}</span>`).join("")}</div></div>
       <div class="field"><label>主要人物（可留空，之后让旁白引入）</label><div id="cw-chars"></div>
-        <button class="btn btn-ghost" id="cw-addchar" style="margin-top:4px">＋ 添加一位</button></div>
+        <button class="btn btn-ghost" id="cw-addchar" style="margin-top:4px">${ic("plus")} 添加一位</button></div>
       <div class="divider"></div>
       <div class="field"><label>模型配置（可创建后再配）</label>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -387,7 +446,7 @@ function CreateWizard() {
     box.innerHTML = miniChars.map((c, i) => `<div class="char-mini">
       <div class="head"><input class="inp" style="flex:1" placeholder="姓名" value="${esc(c.name)}" data-k="name" data-i="${i}">
       <select class="inp" style="width:90px" data-k="gender" data-i="${i}">${GENDERS.map(g => `<option value="${g[0]}" ${g[0] === c.gender ? "selected" : ""}>${g[1]}</option>`).join("")}</select>
-      <button class="modal-x" data-del="${i}">✕</button></div>
+      <button class="modal-x" data-del="${i}">${ic("close")}</button></div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px" data-tags="${i}">
         ${S.templates.tags.map(t => `<span class="chip click ${c.tags.includes(t.label) ? "on" : ""}" data-tag="${esc(t.label)}" data-i="${i}">${esc(t.label)}</span>`).join("")}
       </div>
@@ -431,7 +490,7 @@ function ModelPicker(onPick, preEndpoint) {
     const list = eps();
     if (!list.length) {
       return `<div class="ep-chips"><span class="muted">还没有配置接入点 —— 点下面按钮添加一个厂商 API Key 后即可选择模型</span>
-        <button class="btn btn-ink" id="mp-add-ep" style="padding:6px 14px">＋ 添加接入点</button></div>`;
+        <button class="btn btn-ink" id="mp-add-ep" style="padding:6px 14px">${ic("plus")} 添加接入点</button></div>`;
     }
     return `<div class="ep-chips">${list.map(e => {
       const v = vendorOfKey(e.vendor);
@@ -564,14 +623,14 @@ async function SocietyView(sid) {
   const totalCost = 0; // 会话花费在聊天里累计，这里显示剧情花费可扩展
   app.innerHTML = `
     <div class="topbar">
-      <button class="back" onclick="goto('#/')">←</button>
+      <button class="back" onclick="goBack('#/')">${ic("back")}</button>
       <h2>${esc(soc.name)} <span class="chip violet">${esc(soc.orientationLabel)}</span></h2>
       <div class="top-stats" id="top-stats"></div>
       <div class="top-actions">
-        <button class="icon-btn" id="tb-god" title="上帝视角：NPC 对话">⊕</button>
-        <button class="icon-btn" id="tb-cover" title="更换封面">🖼</button>
-        <button class="icon-btn" id="tb-model" title="社会模型配置">◈</button>
-        <button class="icon-btn" id="tb-export" title="导出存档">⬓</button>
+        <button class="icon-btn" id="tb-god" title="上帝视角：NPC 对话">${ic("users")}</button>
+        <button class="icon-btn" id="tb-cover" title="更换封面">${ic("image")}</button>
+        <button class="icon-btn" id="tb-model" title="社会模型配置">${ic("gear")}</button>
+        <button class="icon-btn" id="tb-export" title="导出存档">${ic("download")}</button>
       </div></div>
     <div class="society-layout">
       <div class="graph-pane">
@@ -609,6 +668,10 @@ async function SocietyView(sid) {
   GraphInit();
   renderIsoGrid();
   renderSideTab("narrator");
+  // 进入自动推进：设置开启且旁白已配模型才触发；旁白未配模型时静默跳过，不弹错误
+  if (S.settings.autoNarratorOnEnter && S.bundle.society.narratorModel) {
+    runNarrator(sid, $("#side-body"), {});
+  }
 
   function setLayout(l) {
     S.graphView.layout = l;
@@ -632,45 +695,84 @@ async function reloadBundle() {
 }
 
 /* ── 旁白面板 ──────────────────────────────── */
+function plotCardHtml(plot) {
+  return `<div class="act">第 ${plot.act || 1} 章</div><h4>${esc(plot.title || "序章")}</h4>` +
+    (plot.summary ? `<p>${esc(plot.summary)}</p>` : '<p class="muted">剧情还没有展开 —— 点击下方按钮，让旁白推进一步。</p>') +
+    (plot.mood ? `<div class="mood"><span class="chip violet">氛围 · ${esc(plot.mood)}</span></div>` : "") +
+    (plot.hooks && plot.hooks.length ? `<ul class="hook-list">${plot.hooks.map(h => `<li>伏笔：${esc(h)}</li>`).join("")}</ul>` : "") +
+    (plot.beats && plot.beats.length ? `<div class="beat-list">${plot.beats.slice(-6).reverse().map(bt => `<div class="beat"><span class="dot"></span><div><b style="color:var(--text)">${esc(bt.title)}</b>${bt.detail ? `<br>${esc(bt.detail)}` : ""}</div></div>`).join("")}</div>` : "");
+}
 function NarratorTab(el) {
   const b = S.bundle, plot = b.plot;
   el.innerHTML = `
-    <div class="plot-card">
-      <div class="act">第 ${plot.act || 1} 章</div><h4>${esc(plot.title || "序章")}</h4>
-      ${plot.summary ? `<p>${esc(plot.summary)}</p>` : '<p class="muted">剧情还没有展开 —— 点击下方按钮，让旁白推进一步。</p>'}
-      ${plot.mood ? `<div class="mood"><span class="chip violet">氛围 · ${esc(plot.mood)}</span></div>` : ""}
-      ${plot.hooks && plot.hooks.length ? `<ul class="hook-list">${plot.hooks.map(h => `<li>伏笔：${esc(h)}</li>`).join("")}</ul>` : ""}
-      ${plot.beats && plot.beats.length ? `<div class="beat-list">${plot.beats.slice(-6).reverse().map(bt => `<div class="beat"><span class="dot"></span><div><b style="color:var(--text)">${esc(bt.title)}</b>${bt.detail ? `<br>${esc(bt.detail)}` : ""}</div></div>`).join("")}</div>` : ""}
-    </div>
+    <div class="plot-card" id="plot-card">${plotCardHtml(plot)}</div>
     <div id="narr-out"></div>
     <div class="field" style="margin-top:6px"><label>给旁白的指示（可空）</label>
       <textarea class="inp" id="narr-hint" rows="2" placeholder="比如：让周野和林晓在冷柜前再碰一次面"></textarea></div>
     <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;color:var(--text-2)">
       <span class="switch"><input type="checkbox" id="narr-newnpc"><i></i></span>顺带引入新人物（最多 2 个）</label>
-    <button class="btn btn-ink" id="narr-go" style="width:100%;justify-content:center;font-size:14.5px">✦ 让旁白推进一段</button>`;
-  $("#narr-go", el).onclick = async () => {
-    const btn = $("#narr-go", el); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 旁白正在书写…';
-    const out = $("#narr-out", el); out.innerHTML = "";
-    try {
-      await ssePost(`/api/societies/${b.society.id}/narrate`, {
-        userHint: $("#narr-hint", el).value, needNewNpc: $("#narr-newnpc", el).checked,
-      }, ev => {
-        if (ev.type === "started") { out.innerHTML = `<div class="narr-bubble"><div class="who">旁白</div><span class="typing-dots"><span></span><span></span><span></span></span></div>`; }
-        if (ev.type === "done") {
-          const o = ev.outcome;
-          if (!o.ok) { out.innerHTML = ""; toast(o.error, true); }
-          else {
-            out.innerHTML = `<div class="narr-bubble"><div class="who">旁白</div>${esc(o.narrative)}</div>` +
-              (o.newCharacters || []).map(c => `<div class="narr-newchar"><b>新人物 · ${esc(c.name)}</b>（${IMPORTANCE[c.importance].label}）<br>${esc(c.oneLiner || c.personality || "")}</div>`).join("");
-            if (o.guardNotice) toast(o.guardNotice, true);
-          }
+    <button class="btn btn-ink" id="narr-go" style="width:100%;justify-content:center;font-size:14.5px">${ic("spark")} 让旁白推进一段</button>`;
+  $("#narr-go", el).onclick = () => runNarrator(b.society.id, el, {
+    hint: $("#narr-hint", el).value, needNewNpc: $("#narr-newnpc", el).checked,
+  });
+}
+/* 执行一次旁白推进（预览态）：生成不落地，等用户点「保存」才写入；
+   「重新生成」丢弃当前结果再跑一次。按钮与「进入自动推进」共用 */
+async function runNarrator(sid, el, opt) {
+  const btn = $("#narr-go", el);
+  const out = $("#narr-out", el);
+  if (!btn || !out || btn.disabled) return;
+  S.lastNarrOpt = opt;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 旁白正在书写…';
+  out.innerHTML = "";
+  try {
+    await ssePost(`/api/societies/${sid}/narrate`, {
+      userHint: (opt && opt.hint) || "", needNewNpc: !!(opt && opt.needNewNpc), preview: true,
+    }, ev => {
+      if (ev.type === "started") { out.innerHTML = `<div class="narr-bubble"><div class="who">旁白</div><span class="typing-dots"><span></span><span></span><span></span></span></div>`; }
+      if (ev.type === "done") {
+        const o = ev.outcome;
+        if (!o.ok) { out.innerHTML = ""; toast(o.error, true); }
+        else {
+          out.innerHTML = `<div class="narr-bubble"><div class="who">旁白</div>${esc(o.narrative)}</div>` +
+            (o.newCharacters || []).map(c => `<div class="narr-newchar"><b>新人物 · ${esc(c.name)}</b>（${IMPORTANCE[c.importance].label}）<br>${esc(c.oneLiner || c.personality || "")}</div>`).join("") +
+            `<div class="narr-actions" style="display:flex;gap:8px;margin-top:10px">
+              <button class="btn btn-ink" id="narr-save" style="flex:1;justify-content:center">${ic("save")} 保存这次推进</button>
+              <button class="btn btn-ghost" id="narr-regen" style="flex:1;justify-content:center">${ic("redo")} 重新生成</button></div>`;
+          if (o.guardNotice) toast(o.guardNotice, true);
+          S.pendingOutcome = o;
+          const saveBtn = $("#narr-save", el), regenBtn = $("#narr-regen", el);
+          if (saveBtn) saveBtn.onclick = () => applyNarrator(sid, el);
+          if (regenBtn) regenBtn.onclick = () => runNarrator(sid, el, S.lastNarrOpt || {});
         }
-      });
-      await reloadBundle();
-      // 不重渲染旁白 Tab：保留刚生成的旁白文本与新人物提示
-    } catch (e) { toast(e.message, true); out.innerHTML = ""; }
-    btn.disabled = false; btn.textContent = "✦ 让旁白推进一段";
-  };
+      }
+    });
+  } catch (e) { toast(e.message, true); out.innerHTML = ""; }
+  if (btn.isConnected) { btn.disabled = false; btn.innerHTML = `${ic("spark")} 让旁白推进一段`; }
+}
+/* 保存一次预览的推进结果：落库后全量刷新（剧情卡 / 人物 / 关系图 / 统计） */
+async function applyNarrator(sid, el) {
+  const saveBtn = $("#narr-save", el);
+  const o = S.pendingOutcome;
+  if (!o || !o.ok) { toast("没有可保存的推进结果", true); return; }
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = '<span class="spin"></span> 保存中…'; }
+  try {
+    await apiPost(`/api/societies/${sid}/narrate-apply`, { outcome: o });
+    S.pendingOutcome = null;
+    await reloadBundle();
+    const pc = $("#plot-card", el);
+    if (pc) pc.innerHTML = plotCardHtml(S.bundle.plot);
+    // 新人物要立刻出现在关系图上：重算节点 + 重绘，再更新统计与图例
+    GraphCenter();
+    GraphDraw();
+    renderTopStats(S.bundle);
+    updateLegend();
+    renderIsoGrid();
+    const out = $("#narr-out", el);
+    if (out) out.innerHTML = '<div class="muted" style="font-size:12.5px">✓ 已保存。继续推进会在这一章的基础上往下写。</div>';
+    toast("已保存这次推进");
+  } catch (e) { toast(e.message, true); }
+  if (saveBtn && saveBtn.isConnected) { saveBtn.disabled = false; saveBtn.innerHTML = `${ic("save")} 保存这次推进`; }
 }
 
 /* ── 人物列表 Tab ──────────────────────────── */
@@ -680,9 +782,9 @@ function CharsTab(el) {
     <div style="display:flex;gap:8px;margin-bottom:12px">
       <input class="inp" id="char-search" placeholder="搜索人物…">
       <div style="position:relative;flex:none">
-        <button class="btn btn-ink" id="char-add" style="padding:8px 14px">＋</button>
+        <button class="btn btn-ink" id="char-add" style="padding:8px 14px">${ic("plus")}</button>
         <div class="pop-menu" id="char-add-menu" hidden>
-          <button data-a="new">✎ 新建人物</button>
+          <button data-a="new">${ic("pencil")} 新建人物</button>
           <button data-a="import">⬒ 从文件导入人物…</button>
         </div></div></div>
     <input type="file" id="char-import-file" accept=".json,application/json" hidden>
@@ -715,7 +817,7 @@ function CharsTab(el) {
       toast(d.message || `已导入 ${d.added} 位人物`);
       await reloadBundle(); GraphCenter(); window._renderSideTab("chars");
     } catch (err) { toast(err.message, true); }
-    addBtn.disabled = false; addBtn.textContent = "＋";
+    addBtn.disabled = false; addBtn.innerHTML = ic("plus");
   };
   render();
 }
@@ -784,7 +886,11 @@ function GraphInit() {
   }
   window.addEventListener("resize", resize);
   resize();
+  // 必须先定出居中平移、再重绘一次：上面 resize() 里的那次 GraphDraw 发生在
+  // GraphCenter 之前，节点被画进了未居中的坐标系（跑出视口右侧），
+  // 表现为首屏画布全空 —— 人物和连线要等一次拖动/缩放才突然出现。
   GraphCenter();
+  GraphDraw();
 
   const rectOf = () => canvas.getBoundingClientRect();
   const toWorld = (cx, cy) => { const r = rectOf(); return { x: (cx - r.left - gv.tx) / gv.scale, y: (cy - r.top - gv.ty) / gv.scale }; };
@@ -887,10 +993,19 @@ function renderIsoGrid() {
   const iso = S.bundle.characters.filter(c => !(adjOf(c.id) || []).length && !gv.positions[c.id]);
   const linkedCount = S.bundle.characters.length - S.bundle.characters.filter(c => !(adjOf(c.id) || []).length).length;
   const placedCount = Object.keys(gv.positions).filter(id => (S.bundle.characters.some(c => c.id === id)) && !(adjOf(id) || []).length).length;
+  // 收起状态跨会话记住：底部栏浮在画布上，挡节点时用户需要能一键收起
+  let collapsed = false;
+  try { collapsed = localStorage.getItem("kith-iso-collapsed") === "1"; } catch (e) { }
   wrap.innerHTML = iso.length
-    ? `<div class="iso-title">未连线人物 · ${iso.length}<span class="muted">（按住头像拖到图上可固定位置）</span></div>
-       <div class="iso-grid">${iso.map(c => `<div class="iso-chip" data-id="${c.id}">${avatarHtml(c, 34, true)}<span>${esc(c.name)}</span></div>`).join("")}</div>`
+    ? `<div class="iso-title"><span>未连线人物 · ${iso.length}<span class="muted">（按住头像拖到图上可固定位置）</span></span><button class="iso-toggle" id="iso-toggle" title="${collapsed ? "展开" : "收起"}">${collapsed ? "▸ 展开" : "▾ 收起"}</button></div>
+       <div class="iso-grid" id="iso-grid" ${collapsed ? 'hidden' : ''}>${iso.map(c => `<div class="iso-chip" data-id="${c.id}">${avatarHtml(c, 34, true)}<span>${esc(c.name)}</span></div>`).join("")}</div>`
     : "";
+  const tgl = $("#iso-toggle", wrap);
+  if (tgl) tgl.onclick = () => {
+    collapsed = !collapsed;
+    try { localStorage.setItem("kith-iso-collapsed", collapsed ? "1" : "0"); } catch (e) { }
+    renderIsoGrid();
+  };
   if (empty) {
     empty.hidden = !(!linkedCount && !placedCount && S.bundle.characters.length);
     empty.textContent = S.bundle.characters.length
@@ -1010,10 +1125,13 @@ function GraphDraw() {
   for (const r of S.bundle.relations) {
     const a = byId[r.fromId], bb = byId[r.toId]; if (!a || !bb) continue;
     const cp = edgeCtrl(a, bb, r.kind); if (!cp) continue;
+    // edgeCtrl 返回 {cx,cy}，edgePoint 需要的是 {x,y} —— 直接把 cp 传进去
+    // 会算出 NaN 坐标，整条贝塞尔被 canvas 静默丢弃（连线全部消失的根因）
+    const cpPt = { x: cp.cx, y: cp.cy };
     const w = 1.2 + (r.intensity / 100) * 3;
     const col = KIND_COLOR[r.kind] || (dark ? "#454D5C" : "#A9B1C0");
     const ra = nodeRadius(a.c), rb = nodeRadius(bb.c);
-    const t1 = edgePoint(a, cp, ra), t2 = edgePoint(bb, cp, rb);
+    const t1 = edgePoint(a, cpPt, ra), t2 = edgePoint(bb, cpPt, rb);
     ctx.beginPath(); ctx.moveTo(t1.x, t1.y); ctx.quadraticCurveTo(cp.cx, cp.cy, t2.x, t2.y);
     ctx.strokeStyle = col; ctx.globalAlpha = dark ? 0.8 : 0.65; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1;
   }
@@ -1253,7 +1371,7 @@ async function ChatView(sid, cid) {
 
   app.innerHTML = `<div class="chat-page">
     <div class="chat-head">
-      <button class="back" style="width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center" onclick="goto('#/society/${sid}')">←</button>
+      <button class="back" style="width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center" onclick="goBack('#/society/${sid}')">${ic("back")}</button>
       ${avatarHtml(c, 42, true)}
       <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(c.name)} <span class="chip" style="background:${imp.color}22;color:${imp.color}">${imp.label}</span>${c.tags.map(t => `<span class="chip violet">${esc(t.label)}</span>`).join("")}</div>
       <div class="muted" id="chat-sub"></div></div></div>
@@ -1262,11 +1380,11 @@ async function ChatView(sid, cid) {
       <div class="att-preview" id="att-preview" style="display:none"></div>
       <div id="sticker-panel" style="display:none;margin-bottom:10px;background:var(--surface);border:1px solid var(--outline-2);border-radius:14px;padding:10px;max-height:190px;overflow-y:auto"></div>
       <div class="chat-input-inner">
-        <button class="icon-btn" id="btn-attach" title="发图片" style="width:40px;height:40px">🖼</button>
+        <button class="icon-btn" id="btn-attach" title="发图片" style="width:40px;height:40px">${ic("image", 17)}</button>
         <button class="icon-btn" id="btn-sticker" title="表情包" style="width:40px;height:40px">☺</button>
         <textarea id="chat-input" rows="1" placeholder="说点什么…"></textarea>
         <button class="icon-btn" id="btn-transfer" title="转账" style="width:40px;height:40px">¥</button>
-        <button class="send-btn" id="btn-send">➤</button></div></div>
+        <button class="send-btn" id="btn-send">${ic("play", 16)}</button></div></div>
     <input type="file" id="attach-file" accept="image/*" style="display:none"></div>`;
 
   const inner = $("#chat-inner");
@@ -1430,12 +1548,14 @@ async function SettingsView() {
   const vendors = S.vendors;
   const vendorOf = k => vendors.find(v => v.key === k) || { color: "#7A8291", monogram: "··" };
   app.innerHTML = `<div class="page"><div class="settings-wrap">
-    <div style="display:flex;align-items:center;gap:12px"><button class="btn btn-ghost" onclick="goto('#/')">←</button><h1>设置</h1></div>
+    <div style="display:flex;align-items:center;gap:12px"><button class="btn btn-ghost" onclick="goBack('#/')">${ic("back")}</button><h1>设置</h1></div>
 
     <div class="set-section"><h3>模型接入点</h3><div class="set-card" id="ep-list"></div>
       <div style="margin-top:10px"><button class="btn btn-ink" id="ep-add">＋ 添加接入点</button></div></div>
 
     <div class="set-section"><h3>已保存的模型配置</h3><div class="set-card" id="sm-list"></div></div>
+
+    <div class="set-section"><h3>AIGC 画布接入 <span class="muted">—— 三个通道各自独立配置与检测</span></h3><div class="set-card" id="aigc-conf"></div></div>
 
     <div class="set-section"><h3>视觉桥接 <span class="muted">—— 给纯文本模型补上「看图」能力</span></h3><div class="set-card">
       <div class="set-row"><div class="info"><b>启用视觉桥接</b><span>角色模型不支持读图时，先用视觉模型转述图片内容</span></div>
@@ -1510,6 +1630,8 @@ async function SettingsView() {
   }
   renderEps(); renderSaved();
   $("#ep-add").onclick = () => EndpointEditor(null);
+  aigcRenderConf();
+  aigcBindConf();
 
   // 视觉桥接
   $("#set-vision").onchange = async e => { await apiPut("/api/settings", { visionEnabled: e.target.checked }); };
@@ -1648,6 +1770,843 @@ function CatalogBrowser() {
     $$("[data-f]", body).forEach(c => c.onclick = () => { q[c.dataset.f] = !q[c.dataset.f]; q.offset = 0; render(); });
     renderList();
   }
+}
+
+/* ══ AIGC 梳理模式 ═══════════════════════════════
+   独立于社会的画布工作流：节点连线生成 → 元素库 → 收编进社会 / 从社会提取回画布。
+   三个生成通道（对话/生图/生视频）各自独立接入，无三合一特殊入口。 */
+
+const AIGC_META = {
+  prompt: { label: "文字", icon: "text", color: "#7C6CE0", w: 220 },
+  image: { label: "生图", icon: "image", color: "#D65E93", w: 250 },
+  video: { label: "生视频", icon: "video", color: "#3E8FD6", w: 250 },
+  chat: { label: "对话", icon: "chat", color: "#38A183", w: 250 },
+  element: { label: "元素", icon: "element", color: "#C08A2D", w: 220 },
+};
+function aigcUid(p) { return p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+const AIGC_PORTS = {
+  prompt: { ins: [], outs: [{ key: "out", kind: "text", dy: 52 }] },
+  image: { ins: [{ key: "prompt", kind: "text", dy: 56 }, { key: "negative", kind: "text", dy: 92 }], outs: [{ key: "out", kind: "element", dy: 52 }] },
+  video: { ins: [{ key: "prompt", kind: "text", dy: 56 }], outs: [{ key: "out", kind: "element", dy: 52 }] },
+  chat: { ins: [{ key: "prompt", kind: "text", dy: 56 }], outs: [{ key: "out", kind: "text", dy: 52 }] },
+  element: { ins: [], outs: [{ key: "out", kind: "any", dy: 52 }] },
+};
+
+function aigcMediaUrl(el) { return el && el.mediaUrl ? el.mediaUrl : ""; }
+function aigcThumbHtml(e, cls) {
+  if (!e) return "";
+  if (e.kind === "image") return `<img class="${cls}" src="${esc(aigcMediaUrl(e))}" loading="lazy">`;
+  if (e.kind === "video") return `<video class="${cls}" src="${esc(aigcMediaUrl(e))}" muted preload="metadata"></video>`;
+  return `<div class="${cls} aigc-text-thumb">${esc((e.text || e.prompt || "").slice(0, 90) || "（空文本）")}</div>`;
+}
+
+/* ── AIGC 首页：画布项目 + 元素总览 ── */
+async function AigcView() {
+  const app = $("#app");
+  const [prj, els] = await Promise.all([
+    apiGet("/api/aigc/projects").catch(() => ({ projects: [] })),
+    apiGet("/api/aigc/elements").catch(() => ({ elements: [] })),
+  ]);
+  const projects = prj.projects || [], elements = els.elements || [];
+  app.innerHTML = `<div class="page"><div class="home-wrap">
+    <div class="home-head"><div class="brandline"><button class="back" onclick="goBack('#/')">${ic("back")}</button>
+      <div><h1>AIGC 梳理</h1><div class="sub">画布工作流生成元素，收编进社会参与剧情</div></div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="aigc-import">${ic("upload")} 导入存档</button>
+        <button class="btn btn-ghost" id="aigc-export">${ic("download")} 导出存档</button>
+        <button class="btn btn-ghost" onclick="goto('#/settings')">${ic("gear")} 接入配置</button>
+        <button class="btn btn-amber" id="aigc-new">${ic("plus")} 新建画布</button></div></div>
+    <div class="home-stats">
+      <div class="hstat"><b>${projects.length}</b><span>块画布</span></div>
+      <div class="hstat"><b>${elements.length}</b><span>个元素</span></div>
+      <div class="hstat"><b>${elements.filter(e => e.societyRef).length}</b><span>已入社会</span></div></div>
+    <div class="aigc-prj-grid" id="aigc-prj"></div>
+    <div class="aigc-empty" id="aigc-prj-empty" style="display:none">
+      <div class="big">${ic("spark", 40)}</div>还没有画布。新建一块，把提示词、生图、生视频像 ComfyUI 一样连起来。<br>
+      生成前先到 <a href="javascript:goto('#/settings')">设置 → AIGC 画布接入</a> 配置三个通道。</div>
+    <div style="display:flex;align-items:center;gap:8px;margin:26px 0 10px"><h3 style="margin:0">元素库（产物）</h3><span style="flex:1"></span>
+      <button class="btn btn-ghost" id="aigc-elimp">${ic("upload")} 导入产物</button>
+      <button class="btn btn-ghost" id="aigc-elexp">${ic("download")} 导出全部产物</button></div>
+    <div class="aigc-elm-grid" id="aigc-elms"></div>
+    <div class="empty-note" style="${elements.length ? "display:none" : ""}">还没有元素 —— 进画布跑一次生成，产物会自动进这里。</div>
+  </div></div>`;
+  $("#aigc-new").onclick = async () => {
+    try {
+      const d = await apiPost("/api/aigc/projects", { name: "画布 " + new Date().toLocaleDateString() });
+      goto("#/aigc/" + d.project.id);
+    } catch (e) { toast(e.message, true); }
+  };
+  // AIGC 自己的存档格式（kith.aigc/1，*.kith-aigc.json），与社会存档互不混淆
+  $("#aigc-export").onclick = () => downloadArchive("/api/aigc/export");
+  $("#aigc-import").onclick = () => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = ".json,application/json";
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try {
+        const text = await f.text();
+        const d = await apiPost("/api/aigc/import", text);
+        toast(`已导入 AIGC 存档（${d.projects} 画布 · ${d.elements} 元素）`);
+        AigcView();
+      } catch (e) { toast(e.message, true); }
+    };
+    inp.click();
+  };
+  const grid = $("#aigc-prj");
+  // 产物级导入 / 导出：*.kith-elems.json，与社会存档、AIGC 整档互不影响
+  $("#aigc-elexp").onclick = () => downloadArchive("/api/aigc/elements/export");
+  $("#aigc-elimp").onclick = () => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = ".json,application/json";
+    inp.onchange = () => { if (inp.files[0]) aigcImportElems(inp.files[0], AigcView); };
+    inp.click();
+  };
+  grid.innerHTML = projects.map(p => `<div class="soc-card aigc-prj-card" data-id="${p.id}">
+    <div class="aigc-prj-cover"><span>${ic("spark", 30)}</span></div>
+    <div class="soc-info"><div class="n">${esc(p.name)}</div>
+      <div class="meta"><span>${p.nodeCount} 节点</span><span style="margin-left:auto">${relTime(p.updatedAt)}</span></div></div></div>`).join("");
+  $("#aigc-prj-empty").style.display = projects.length ? "none" : "block";
+  $$("#aigc-prj .aigc-prj-card").forEach(c => c.onclick = () => goto("#/aigc/" + c.dataset.id));
+  const eg = $("#aigc-elms");
+  eg.innerHTML = elements.map(aigcElemCard).join("");
+  bindElemCards(eg);
+}
+function aigcElemCard(e) {
+  const joined = e.societyRef ? '<span class="chip" style="background:#3FA98E22;color:#3FA98E">已入社会</span>' : "";
+  const kindLabel = e.kind === "image" ? "图片" : e.kind === "video" ? "视频" : e.kind === "character" ? "人物" : "文字";
+  // 图片/视频元素 = 产物 + 提示词一体，卡片直接展示生成它的提示词
+  const pline = (e.kind === "image" || e.kind === "video") && e.prompt
+    ? `<div class="aigc-pline" title="${esc(e.prompt)}">${esc(e.prompt)}</div>` : "";
+  return `<div class="aigc-elm-card" data-id="${e.id}">
+    <div class="aigc-elm-media">${aigcThumbHtml(e, "aigc-thumb")}</div>
+    <div class="aigc-elm-info"><div class="n aigc-elname" data-act="rename" title="点击重命名">${esc(e.title || "未命名")}</div>
+      ${pline}
+      <div class="meta"><span class="chip violet">${kindLabel}</span>${joined}</div></div>
+    <div class="aigc-elm-acts"><button class="btn btn-ghost" data-act="place">放到画布</button>
+      <button class="btn btn-ink" data-act="join">加入社会</button>
+      <button class="btn btn-ghost" data-act="export" title="导出产物">${ic("download", 13)}</button>
+      <button class="btn btn-ghost" data-act="del" title="删除">${ic("close", 13)}</button></div></div>`;
+}
+async function aigcRenameElement(id, card) {
+  const cur = ((A && A.elems && A.elems[id]) || {}).title || "";
+  const name = prompt("重命名元素", cur);
+  if (name === null) return;
+  const title = name.trim() || "未命名";
+  try {
+    const d = await api(`/api/aigc/elements/${id}`, { method: "PUT", body: JSON.stringify({ title }) });
+    if (A && A.elems) A.elems[id] = d.element;
+    if (card) { const t = card.querySelector(".aigc-elname"); if (t) t.textContent = title; }
+    if (A && A.doc) { aigcRenderNodes(); }
+    toast("已重命名");
+  } catch (e) { toast(e.message, true); }
+}
+async function aigcImportElems(file, after) {
+  try {
+    const text = await file.text();
+    const d = await apiPost("/api/aigc/elements/import", text);
+    toast(`已导入 ${d.elements} 个产物`);
+    if (after) after();
+  } catch (e) { toast(e.message, true); }
+}
+function bindElemCards(root) {
+  $$(".aigc-elm-card", root).forEach(card => {
+    const id = card.dataset.id;
+    $$("[data-act]", card).forEach(btn => btn.onclick = async ev => {
+      ev.stopPropagation();
+      const act = btn.dataset.act;
+      if (act === "del") {
+        try { await api("/api/aigc/elements/" + id, { method: "DELETE" }); card.remove(); toast("元素已删除"); }
+        catch (e) { toast(e.message, true); }
+      } else if (act === "rename") {
+        aigcRenameElement(id, card);
+      } else if (act === "export") {
+        downloadArchive(`/api/aigc/elements/${id}/export`);
+      } else if (act === "join") {
+        const el = (A && A.elems && A.elems[id]) || null;
+        aigcJoinModal(id, el);
+      } else if (act === "place") {
+        if (!A || !A.doc) { toast("先打开一块画布，再从元素库「放到画布」", true); return; }
+        aigcAddNode("element", { elementId: id });
+        aigcRenderNodes(); aigcQueueSave();
+        toast("已放到画布");
+      }
+    });
+  });
+}
+
+/* ── 加入社会弹窗 ── */
+async function aigcJoinModal(elementId, elObj) {
+  let socs;
+  try { socs = (await apiGet("/api/societies")).societies || []; } catch (e) { toast(e.message, true); return; }
+  if (!socs.length) { toast("还没有社会 —— 先建一个社会再收编元素", true); return; }
+  const el = elObj || {};
+  const presetPersona = el.prompt || el.text || "";
+  const mask = openModal(`${modalHead("元素加入社会")}
+    <div class="modal-body">
+      <div class="field"><label>目标社会</label><select class="inp" id="aj-soc">${socs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>人物名</label><input class="inp" id="aj-name" value="${esc(el.title || "")}" placeholder="给这个元素起个人名"></div>
+      <div class="field"><label>人设（会参与旁白推进与对话）</label><textarea class="inp" id="aj-persona" rows="4">${esc(presetPersona)}</textarea></div>
+      <div class="muted">图片 / 视频元素的封面会变成人物头像；旁白推进时会把这个人物纳入剧情。</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="this.closest('.modal-mask').remove()">取消</button>
+      <button class="btn btn-ink" id="aj-ok">收编入社会</button></div>`);
+  $("#aj-ok", mask).onclick = async () => {
+    const sid = $("#aj-soc", mask).value;
+    try {
+      const d = await apiPost("/api/aigc/to-society", {
+        elementId, societyId: sid,
+        name: $("#aj-name", mask).value.trim(), persona: $("#aj-persona", mask).value.trim(),
+      });
+      mask.remove();
+      toast(`「${d.character.name}」已加入社会，会参与后续剧情推进`);
+      if (A && A.elems) { A.elems[elementId] = d.element; if (S.settings) { } aigcRenderNodes(); }
+      if (location.hash === "#/aigc") AigcView();
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+/* ── 画布编辑器 ── */
+let A = null; // 当前画布会话状态
+async function AigcCanvasView(pid) {
+  const app = $("#app");
+  app.innerHTML = `<div class="page"><div style="padding:60px;text-align:center;color:var(--text-2)"><span class="spin"></span> 打开画布…</div></div>`;
+  let doc;
+  try { doc = await apiGet(`/api/aigc/projects/${pid}`); }
+  catch (e) { app.innerHTML = `<div class="page"><div style="padding:60px;text-align:center;color:var(--text-2)">${esc(e.message)}</div></div>`; return; }
+  const els = await apiGet("/api/aigc/elements").catch(() => ({ elements: [] }));
+  A = { pid, doc, elems: {}, view: { x: 60, y: 30, z: 1 }, drag: null, wire: null, saveTimer: 0, sideTab: "lib" };
+  (els.elements || []).forEach(e => { A.elems[e.id] = e; });
+  app.innerHTML = `<div class="aigc-page">
+    <div class="aigc-top">
+      <button class="back" onclick="goBack('#/aigc')">${ic("back")}</button>
+      <input class="inp aigc-name" id="aigc-name" value="${esc(doc.name)}">
+      <span class="muted" id="aigc-saved" style="font-size:11.5px"></span>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" id="aigc-conf-btn">${ic("gear")} 接入</button>
+      <button class="btn btn-ghost" id="aigc-soc-btn">${ic("users")} 社会</button>
+      <button class="btn btn-ink" id="aigc-lib-btn">${ic("element")} 元素库</button></div>
+    <div class="aigc-body">
+      <div class="aigc-palette">
+        <div class="aigc-palette-t">节点</div>
+        ${["prompt", "image", "video", "chat"].map(t => `<button class="aigc-pal-btn" data-t="${t}"><i style="background:${AIGC_META[t].color}">${ic(AIGC_META[t].icon, 13)}</i>${AIGC_META[t].label}</button>`).join("")}
+        <div class="aigc-palette-tip">连线：从右侧圆点拖到目标节点左侧圆点。<br>点击连线可删除。</div></div>
+      <div class="aigc-viewport" id="aigc-vp">
+        <div class="aigc-world" id="aigc-world">
+          <svg class="aigc-wires" id="aigc-wires" width="6000" height="4000"></svg>
+          <div id="aigc-nodes"></div>
+        </div></div>
+      <div class="aigc-side" id="aigc-side">
+        <div class="aigc-side-tabs"><button data-t="lib" class="on">元素库</button><button data-t="society">从社会提取</button></div>
+        <div class="aigc-side-body" id="aigc-side-body"></div></div></div></div>`;
+  $("#aigc-name").onchange = e => { A.doc.name = e.target.value.trim() || "未命名画布"; aigcQueueSave(); };
+  $("#aigc-conf-btn").onclick = () => goto("#/settings");
+  $("#aigc-lib-btn").onclick = () => { const s = $("#aigc-side"); s.classList.toggle("hidden"); };
+  $("#aigc-soc-btn").onclick = () => aigcSocToggle();
+  $$(".aigc-side-tabs button").forEach(b => b.onclick = () => {
+    $$(".aigc-side-tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on");
+    A.sideTab = b.dataset.t; aigcRenderSide();
+  });
+  $$(".aigc-pal-btn").forEach(b => b.onclick = () => {
+    const n = aigcAddNode(b.dataset.t, {});
+    // 新节点落在当前视野中心附近
+    const vp = $("#aigc-vp").getBoundingClientRect();
+    n.x = Math.round((vp.width / 2 - A.view.x) / A.view.z - AIGC_META[n.type].w / 2 + (Math.random() * 60 - 30));
+    n.y = Math.round((vp.height / 2 - A.view.y) / A.view.z - 60 + (Math.random() * 60 - 30));
+    aigcRenderNodes(); aigcQueueSave();
+  });
+  aigcBindCanvas();
+  aigcRenderAll();
+}
+function aigcAddNode(type, data) {
+  // 每个元素框都有名字（可重命名）；titleTouched 标记用户改过名，生成时才把名字带给产物
+  const seq = Object.keys(A.doc.nodes).length + 1;
+  const n = { id: aigcUid("nd"), type, x: 80 + Object.keys(A.doc.nodes).length * 24, y: 80 + Math.random() * 120, data };
+  if (type === "prompt") n.data = { text: "", title: "文字 " + seq };
+  if (type === "image") n.data = { model: "", width: 1024, height: 1024, negative: "", elementId: "", status: "", title: "图片 " + seq };
+  if (type === "video") n.data = { model: "", seconds: 5, width: 1280, height: 704, elementId: "", status: "", title: "视频 " + seq };
+  if (type === "chat") n.data = { model: "", maxTokens: 1024, outText: "", status: "", title: "对话 " + seq };
+  if (type === "element") n.data = { elementId: data.elementId || "", title: (A.elems[data.elementId] || {}).title || "元素 " + seq };
+  n.data.titleTouched = false;
+  A.doc.nodes.push(n);
+  return n;
+}
+const aigcNode = id => A.doc.nodes.find(n => n.id === id);
+function aigcQueueSave() {
+  clearTimeout(A.saveTimer);
+  $("#aigc-saved") && ($("#aigc-saved").textContent = "…");
+  A.saveTimer = setTimeout(async () => {
+    try {
+      await api(`/api/aigc/projects/${A.pid}`, { method: "PUT", body: JSON.stringify({ name: A.doc.name, nodes: A.doc.nodes, links: A.doc.links }) });
+      const s = $("#aigc-saved"); if (s) s.textContent = "已保存 " + new Date().toLocaleTimeString().slice(0, 5);
+    } catch (e) { const s = $("#aigc-saved"); if (s) s.textContent = "保存失败：" + e.message; }
+  }, 700);
+}
+function aigcRenderAll() { aigcApplyView(); aigcRenderNodes(); aigcRenderWires(); aigcRenderSide(); }
+
+/* 视图变换 */
+function aigcApplyView() {
+  const w = $("#aigc-world");
+  if (w) w.style.transform = `translate(${A.view.x}px,${A.view.y}px) scale(${A.view.z})`;
+}
+function aigcBindCanvas() {
+  const vp = $("#aigc-vp");
+  vp.addEventListener("wheel", e => {
+    e.preventDefault();
+    const rect = vp.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const z0 = A.view.z, f = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    const z1 = Math.min(2.2, Math.max(0.35, z0 * f));
+    A.view.x = mx - (mx - A.view.x) * (z1 / z0);
+    A.view.y = my - (my - A.view.y) * (z1 / z0);
+    A.view.z = z1; aigcApplyView();
+  }, { passive: false });
+  vp.addEventListener("pointerdown", e => {
+    if (e.target.closest(".aigc-node") || e.target.closest(".port")) return;
+    A.drag = { kind: "pan", sx: e.clientX, sy: e.clientY, ox: A.view.x, oy: A.view.y };
+    try { vp.setPointerCapture(e.pointerId); } catch (err) { }
+  });
+  vp.addEventListener("pointermove", e => {
+    if (!A.drag) return;
+    if (A.drag.kind === "pan") {
+      A.view.x = A.drag.ox + (e.clientX - A.drag.sx);
+      A.view.y = A.drag.oy + (e.clientY - A.drag.sy);
+      aigcApplyView();
+    } else if (A.drag.kind === "node") {
+      const n = aigcNode(A.drag.id);
+      if (n) {
+        n.x = Math.round(A.drag.ox + (e.clientX - A.drag.sx) / A.view.z);
+        n.y = Math.round(A.drag.oy + (e.clientY - A.drag.sy) / A.view.z);
+        const el = document.querySelector(`[data-nid="${n.id}"]`);
+        if (el) { el.style.left = n.x + "px"; el.style.top = n.y + "px"; }
+        aigcRenderWires();
+      }
+    } else if (A.drag.kind === "wire") {
+      aigcRenderWires(e);
+    }
+  });
+  vp.addEventListener("pointerup", e => {
+    if (!A.drag) return;
+    if (A.drag.kind === "wire") {
+      const t = document.elementFromPoint(e.clientX, e.clientY);
+      const portEl = t && t.closest(".port.in");
+      if (portEl) {
+        const toNode = portEl.closest(".aigc-node").dataset.nid;
+        const toPort = portEl.dataset.port;
+        if (toNode !== A.drag.from) {
+          A.doc.links = A.doc.links.filter(l => !(l.to === toNode && l.toPort === toPort));
+          A.doc.links.push({ id: aigcUid("lk"), from: A.drag.from, fromPort: A.drag.fromPort, to: toNode, toPort });
+          aigcQueueSave();
+        }
+      }
+      A.drag = null; aigcRenderWires();
+    } else if (A.drag.kind === "node") { aigcQueueSave(); A.drag = null; }
+    else A.drag = null;
+  });
+}
+function aigcPortPos(n, side, key) {
+  const m = AIGC_META[n.type], P = AIGC_PORTS[n.type];
+  if (side === "out") return { x: n.x + m.w - 9, y: n.y + (P.outs.find(o => o.key === key) || P.outs[0]).dy };
+  const p = P.ins.find(i => i.key === key) || P.ins[0];
+  return { x: n.x + 9, y: n.y + p.dy };
+}
+function aigcRenderWires(tempEvent) {
+  const svg = $("#aigc-wires");
+  if (!svg || !A) return;
+  let paths = "";
+  for (const l of A.doc.links) {
+    const a = aigcNode(l.from), b = aigcNode(l.to);
+    if (!a || !b) continue;
+    const p1 = aigcPortPos(a, "out", l.fromPort), p2 = aigcPortPos(b, "in", l.toPort);
+    paths += `<path class="wire-hit" data-lid="${l.id}" d="M${p1.x} ${p1.y} C ${p1.x + 70} ${p1.y}, ${p2.x - 70} ${p2.y}, ${p2.x} ${p2.y}"></path>` +
+      `<path class="wire" d="M${p1.x} ${p1.y} C ${p1.x + 70} ${p1.y}, ${p2.x - 70} ${p2.y}, ${p2.x} ${p2.y}"></path>`;
+  }
+  if (A.drag && A.drag.kind === "wire") {
+    const a = aigcNode(A.drag.from);
+    if (a) {
+      const rect = $("#aigc-vp").getBoundingClientRect();
+      const p1 = aigcPortPos(a, "out", A.drag.fromPort);
+      const p2 = { x: (tempEvent.clientX - rect.left - A.view.x) / A.view.z, y: (tempEvent.clientY - rect.top - A.view.y) / A.view.z };
+      paths += `<path class="wire temp" d="M${p1.x} ${p1.y} C ${p1.x + 70} ${p1.y}, ${p2.x - 70} ${p2.y}, ${p2.x} ${p2.y}"></path>`;
+    }
+  }
+  svg.innerHTML = paths;
+  $$(".wire-hit", svg).forEach(h => h.onclick = ev => {
+    ev.stopPropagation();
+    A.doc.links = A.doc.links.filter(l => l.id !== h.dataset.lid);
+    aigcRenderWires(); aigcQueueSave();
+  });
+}
+function aigcRenderNodes() {
+  const box = $("#aigc-nodes");
+  if (!box || !A) return;
+  box.innerHTML = A.doc.nodes.map(n => aigcNodeHtml(n)).join("");
+  $$(".aigc-node", box).forEach(el => {
+    const n = aigcNode(el.dataset.nid);
+    el.querySelector(".aigc-node-head").addEventListener("pointerdown", e => {
+      if (e.target.closest("[data-nact]") || e.target.closest(".aigc-ntitle")) return;
+      A.drag = { kind: "node", id: n.id, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+    $$(".port", el).forEach(p => p.addEventListener("pointerdown", e => {
+      e.stopPropagation();
+      if (!p.classList.contains("out")) return;
+      A.drag = { kind: "wire", from: n.id, fromPort: p.dataset.port };
+      aigcRenderWires(e);
+    }));
+    $$("[data-nact]", el).forEach(btn => btn.onclick = ev => { ev.stopPropagation(); aigcNodeAction(n, btn.dataset.nact, btn); });
+    $$("[data-nfld]", el).forEach(inp => inp.onchange = () => {
+      const f = inp.dataset.nfld;
+      n.data[f] = (f === "width" || f === "height" || f === "seconds" || f === "maxTokens") ? (parseInt(inp.value) || 0) : inp.value;
+      if (f === "title") n.data.titleTouched = true;
+      aigcQueueSave();
+    });
+  });
+}
+function aigcNodeAction(n, act, btn) {
+  if (act === "del") {
+    A.doc.nodes = A.doc.nodes.filter(x => x.id !== n.id);
+    A.doc.links = A.doc.links.filter(l => l.from !== n.id && l.to !== n.id);
+    aigcRenderNodes(); aigcRenderWires(); aigcQueueSave();
+  } else if (act === "run") {
+    aigcRunNode(n, btn);
+  } else if (act === "join") {
+    const el = A.elems[n.data.elementId];
+    aigcJoinModal(n.data.elementId, el);
+  }
+}
+function aigcUpstreamText(nodeId, port) {
+  const l = A.doc.links.find(x => x.to === nodeId && x.toPort === port);
+  if (!l) return "";
+  const src = aigcNode(l.from);
+  if (!src) return "";
+  if (src.type === "prompt") return src.data.text || "";
+  if (src.type === "chat") return src.data.outText || "";
+  if (src.type === "element" || src.type === "image" || src.type === "video") {
+    const e = A.elems[src.data.elementId];
+    return e ? (e.text || e.prompt || "") : "";
+  }
+  return "";
+}
+async function aigcRunNode(n, btn) {
+  if (n.data.status === "running") return;
+  const kind = n.type === "image" ? "image" : n.type === "video" ? "video" : "chat";
+  const prompt = aigcUpstreamText(n.id, "prompt");
+  if (kind !== "chat" && !prompt) { toast("先把一条提示词连线接到这个节点的「提示词」口", true); return; }
+  if (kind === "chat" && !prompt) { toast("先把提示词或元素连线接进来", true); return; }
+  n.data.status = "running"; aigcRenderNodes();
+  const body = { kind, prompt, model: n.data.model || "" };
+  // 用户给节点起过名 → 产物直接沿用这个名字
+  if (n.data.titleTouched && (n.data.title || "").trim()) body.title = n.data.title.trim();
+  if (kind === "image") { body.negative = aigcUpstreamText(n.id, "negative") || n.data.negative || ""; body.width = n.data.width; body.height = n.data.height; }
+  if (kind === "video") { body.seconds = n.data.seconds; body.width = n.data.width; body.height = n.data.height; }
+  if (kind === "chat") body.maxTokens = n.data.maxTokens || 1024;
+  // 服务端全局排队（一次只跑一个）：轮询自己的队位，直接改本节点 DOM，不整画布重绘
+  const qTitle = ((body.title || prompt || kind) + "").slice(0, 40);
+  const qTick = setInterval(async () => {
+    try {
+      const q = await apiPost("/api/aigc/queue-position", { title: qTitle });
+      const el = document.querySelector(`[data-nid="${n.id}"] .aigc-qmark`);
+      if (!el) return;
+      if (q.state === "running") el.textContent = "正在生成";
+      else if (q.state === "waiting") el.textContent = `排队中 · 前面还有 ${q.ahead} 个`;
+    } catch (e) { /* 轮询失败不打扰生成 */ }
+  }, 2000);
+  try {
+    const d = await apiPost("/api/aigc/generate", body);
+    A.elems[d.element.id] = d.element;
+    if (kind === "chat") n.data.outText = d.element.text || "";
+    else n.data.elementId = d.element.id;
+    n.data.status = ""; n.data.err = "";
+    aigcRenderNodes(); aigcRenderSide(); aigcQueueSave();
+    toast(kind === "chat" ? "对话完成，产物已进元素库" : "生成完成，产物已进元素库");
+  } catch (e) {
+    n.data.status = ""; n.data.err = e.message;
+    aigcRenderNodes();
+    toast(e.message, true);
+  } finally {
+    clearInterval(qTick);
+  }
+}
+function aigcNodeHtml(n) {
+  const m = AIGC_META[n.type], P = AIGC_PORTS[n.type];
+  const e = n.data.elementId ? A.elems[n.data.elementId] : null;
+  let body = "";
+  if (n.type === "prompt") {
+    body = `<textarea class="inp" data-nfld="text" rows="4" placeholder="剧本 / 提示词 / 任何文字…">${esc(n.data.text || "")}</textarea>`;
+  } else if (n.type === "image" || n.type === "video") {
+    const running = n.data.status === "running";
+    // 提示词与产物合并在同一元素里：产物下方直接展示生成它的提示词
+    const shownPrompt = (e && e.prompt) || n.data.lastPrompt || "";
+    body = `<div class="aigc-nrow">
+        <input class="inp" data-nfld="model" value="${esc(n.data.model || "")}" placeholder="模型（留空用接入默认）" style="flex:1">
+        ${n.type === "image" ? `<input class="inp" data-nfld="width" value="${n.data.width || 1024}" style="width:64px" title="宽">
+        <input class="inp" data-nfld="height" value="${n.data.height || 1024}" style="width:64px" title="高">`
+        : `<input class="inp" data-nfld="seconds" value="${n.data.seconds || 5}" style="width:56px" title="秒">
+        <input class="inp" data-nfld="width" value="${n.data.width || 1280}" style="width:58px" title="宽">
+        <input class="inp" data-nfld="height" value="${n.data.height || 704}" style="width:58px" title="高">`}</div>
+      ${n.type === "image" ? `<input class="inp" data-nfld="negative" value="${esc(n.data.negative || "")}" placeholder="负向提示词（也可连线接入）" style="margin-top:5px">` : ""}
+      <div class="aigc-nout">${e ? aigcThumbHtml(e, "aigc-node-thumb") : (running ? `<div class="aigc-running"><span class="spin"></span> ${n.type === "image" ? "生成中（约 30 秒～数分钟）" : "生成中（视频要几分钟）"}<span class="aigc-qmark"></span></div>` : (n.data.err ? `<div class="aigc-err">${esc(n.data.err)}</div>` : `<div class="muted" style="font-size:11.5px">尚未生成</div>`))}</div>
+      ${e ? `<div class="aigc-pline" title="${esc(shownPrompt)}">${esc(shownPrompt || "（无提示词）")}</div>` : ""}
+      <div class="aigc-nacts">
+        <button class="btn btn-ink" data-nact="run" ${running ? "disabled" : ""}>${ic("play", 13)} 生成</button>
+        ${e ? `<button class="btn btn-ghost" data-nact="join">加入社会</button>` : ""}</div>`;
+  } else if (n.type === "chat") {
+    const running = n.data.status === "running";
+    body = `<input class="inp" data-nfld="model" value="${esc(n.data.model || "")}" placeholder="模型（留空用服务端默认）">
+      <div class="aigc-nout">${n.data.outText ? `<div class="aigc-text-thumb">${esc(n.data.outText)}</div>` : (running ? `<div class="aigc-running"><span class="spin"></span> 对话中…<span class="aigc-qmark"></span></div>` : (n.data.err ? `<div class="aigc-err">${esc(n.data.err)}</div>` : `<div class="muted" style="font-size:11.5px">输出会作为文字供给下游</div>`))}</div>
+      <div class="aigc-nacts"><button class="btn btn-ink" data-nact="run" ${running ? "disabled" : ""}>${ic("play", 13)} 对话</button></div>`;
+  } else if (n.type === "element") {
+    body = e ? `${aigcThumbHtml(e, "aigc-node-thumb")}
+      ${e.prompt ? `<div class="aigc-pline" title="${esc(e.prompt)}">${esc(e.prompt)}</div>` : ""}
+      <div class="aigc-nacts"><button class="btn btn-ink" data-nact="join">加入社会</button></div>`
+      : `<div class="aigc-err">元素已被删除</div>`;
+  }
+  const ports = P.ins.map(p => `<span class="port in" data-port="${p.key}" style="top:${p.dy}px" title="${p.key === "negative" ? "负向提示词" : "提示词"}"></span>`).join("") +
+    P.outs.map(p => `<span class="port out" data-port="${p.key}" style="top:${p.dy}px"></span>`).join("");
+  return `<div class="aigc-node" data-nid="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${m.w}px">
+    <div class="aigc-node-head"><i style="background:${m.color}">${ic(m.icon, 12)}</i>
+      <input class="aigc-ntitle" data-nfld="title" value="${esc(n.data.title || m.label)}" title="点击重命名">
+      <button class="aigc-nx" data-nact="del" title="删除节点">${ic("close", 12)}</button></div>
+    <div class="aigc-node-body">${body}</div>${ports}</div>`;
+}
+function aigcRenderSide() {
+  const box = $("#aigc-side-body");
+  if (!box || !A) return;
+  if (A.sideTab === "lib") {
+    const els = Object.values(A.elems).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    box.innerHTML = `<div class="aigc-lib-tools"><button class="btn btn-ghost" id="aigc-lib-imp" style="padding:2px 9px;font-size:11px">${ic("upload", 12)} 导入产物</button>
+        <span style="flex:1"></span><button class="btn btn-ghost" id="aigc-lib-exp" style="padding:2px 9px;font-size:11px">${ic("download", 12)} 导出全部</button></div>` +
+      (els.length ? els.map(aigcElemCard).join("")
+        : '<div class="empty-note">元素库是空的。跑一次生成，导入产物，或从「从社会提取」拉人物进来。</div>');
+    $("#aigc-lib-exp", box).onclick = () => downloadArchive("/api/aigc/elements/export");
+    $("#aigc-lib-imp", box).onclick = () => {
+      const inp = document.createElement("input");
+      inp.type = "file"; inp.accept = ".json,application/json";
+      inp.onchange = async () => {
+        if (!inp.files[0]) return;
+        await aigcImportElems(inp.files[0], async () => {
+          try {
+            const d = await apiGet("/api/aigc/elements");
+            A.elems = {}; (d.elements || []).forEach(e => { A.elems[e.id] = e; });
+          } catch (e) { }
+          aigcRenderSide(); aigcRenderNodes();
+        });
+      };
+      inp.click();
+    };
+    $$(".aigc-elm-card [data-act=place]", box).forEach(btn => btn.onclick = () => {
+      const id = btn.closest(".aigc-elm-card").dataset.id;
+      aigcAddNode("element", { elementId: id });
+      aigcRenderNodes(); aigcQueueSave(); toast("已放到画布");
+    });
+    $$(".aigc-elm-card [data-act=join]", box).forEach(btn => btn.onclick = () => aigcJoinModal(btn.closest(".aigc-elm-card").dataset.id, A.elems[btn.closest(".aigc-elm-card").dataset.id]));
+    $$(".aigc-elm-card [data-act=del]", box).forEach(btn => btn.onclick = async () => {
+      const id = btn.closest(".aigc-elm-card").dataset.id;
+      try { await api("/api/aigc/elements/" + id, { method: "DELETE" }); delete A.elems[id]; aigcRenderSide(); aigcRenderNodes(); toast("已删除"); }
+      catch (e) { toast(e.message, true); }
+    });
+  } else {
+    box.innerHTML = `<select class="inp" id="aigc-soc-sel" style="width:100%"><option value="">加载社会中…</option></select><div id="aigc-char-list" style="margin-top:10px"></div>`;
+    apiGet("/api/societies").then(d => {
+      const sel = $("#aigc-soc-sel", box);
+      sel.innerHTML = `<option value="">选择社会…</option>` + (d.societies || []).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+      sel.onchange = () => aigcLoadSocietyChars(sel.value);
+      if (d.societies && d.societies.length) { sel.value = d.societies[0].id; aigcLoadSocietyChars(d.societies[0].id); }
+    });
+  }
+}
+async function aigcLoadSocietyChars(sid) {
+  const box = $("#aigc-char-list");
+  if (!box || !sid) { if (box) box.innerHTML = ""; return; }
+  box.innerHTML = '<div class="empty-note"><span class="spin"></span> 读取人物…</div>';
+  try {
+    const b = await apiGet(`/api/societies/${sid}`);
+    box.innerHTML = b.characters.length ? b.characters.map(c => `<div class="aigc-char-row" data-cid="${c.id}">
+      ${avatarHtml(c, 30)}<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px">${esc(c.name)}</div>
+      <div class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.oneLiner || c.personality || "")}</div></div>
+      <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px">取到画布</button></div>`).join("")
+      : '<div class="empty-note">这个社会还没有人物。</div>';
+    $$(".aigc-char-row", box).forEach(row => row.querySelector("button").onclick = async () => {
+      try {
+        const d = await apiPost("/api/aigc/from-society", { societyId: sid, characterId: row.dataset.cid });
+        A.elems[d.element.id] = d.element;
+        const n = aigcAddNode("element", { elementId: d.element.id });
+        n.x += 120; n.y += 60;
+        aigcRenderNodes(); aigcRenderSide(); aigcQueueSave();
+        toast(`「${d.element.title}」已提取到画布`);
+      } catch (e) { toast(e.message, true); }
+    });
+  } catch (e) { box.innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; }
+}
+
+/* ── 画布内小社会：浮窗，非全屏，画布优先级高 ──
+   社会模式最基本的那些：选社会、看人物、和人物聊天。窗口可拖动、可收起，
+   不挡画布主体；生成 / 连线照常进行。 */
+let AS = null;   // 小社会会话状态：{ sid, cid, chat: {...}, streaming }
+function aigcSocToggle() {
+  let p = $("#aigc-soc");
+  if (p) { p.remove(); AS = null; return; }
+  p = document.createElement("div");
+  p.className = "aigc-soc";
+  p.id = "aigc-soc";
+  p.innerHTML = `<div class="aigc-soc-head" id="as-drag">
+      <span class="aigc-soc-t">${ic("users", 14)} 小社会</span>
+      <select class="inp" id="as-soc" style="flex:1;min-width:0;padding:3px 6px;font-size:12px"></select>
+      <button class="aigc-nx" id="as-close" title="收起">${ic("close", 12)}</button></div>
+    <div class="aigc-soc-body" id="as-body"><div class="empty-note"><span class="spin"></span> 读取社会…</div></div>`;
+  const page = $(".aigc-page") || document.body;
+  page.appendChild(p);
+  $("#as-close", p).onclick = () => aigcSocToggle();
+  aigcSocDrag(p);
+  apiGet("/api/societies").then(d => {
+    const sel = $("#as-soc", p);
+    const socs = d.societies || [];
+    if (!socs.length) { $("#as-body", p).innerHTML = '<div class="empty-note">还没有社会。先去首页建一个，元素也能从画布「加入社会」。</div>'; return; }
+    sel.innerHTML = socs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+    if (!AS || !AS.sid || !socs.find(s => s.id === AS.sid)) AS = { sid: socs[0].id, cid: "", streaming: false };
+    sel.value = AS.sid;
+    sel.onchange = () => { AS.sid = sel.value; AS.cid = ""; aigcSocRender(); };
+    aigcSocRender();
+  }).catch(e => { $("#as-body", p).innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; });
+}
+function aigcSocDrag(p) {
+  const head = $("#as-drag", p);
+  head.addEventListener("pointerdown", e => {
+    if (e.target.closest("select,button,input")) return;
+    const r = p.getBoundingClientRect(), pr = p.parentElement.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY, ox = r.left - pr.left, oy = r.top - pr.top;
+    p.style.right = "auto"; p.style.bottom = "auto";
+    p.style.left = ox + "px"; p.style.top = oy + "px";
+    const mv = ev => { p.style.left = Math.max(0, ox + ev.clientX - sx) + "px"; p.style.top = Math.max(0, oy + ev.clientY - sy) + "px"; };
+    const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+  });
+}
+async function aigcSocRender() {
+  const p = $("#aigc-soc"); if (!p || !AS) return;
+  const body = $("#as-body", p);
+  if (AS.cid) return aigcSocChat(body);
+  body.innerHTML = '<div class="empty-note"><span class="spin"></span> 读取人物…</div>';
+  try {
+    const b = await apiGet(`/api/societies/${AS.sid}`);
+    body.innerHTML = b.characters.length ? `<div class="as-chars">` + b.characters.map(c => `
+      <div class="as-char" data-cid="${c.id}" data-name="${esc(c.name)}">${avatarHtml(c, 34)}
+        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:12.5px">${esc(c.name)}</div>
+        <div class="muted" style="font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.oneLiner || c.personality || "")}</div></div></div>`).join("") + `</div>`
+      : '<div class="empty-note">这个社会还没有人物。画布里的元素可以「加入社会」成为人物。</div>';
+    $$(".as-char", body).forEach(el => el.onclick = () => {
+      AS.cid = el.dataset.cid;
+      AS.cname = el.dataset.name || "";
+      aigcSocRender();
+    });
+  } catch (e) { body.innerHTML = `<div class="aigc-err">${esc(e.message)}</div>`; }
+}
+async function aigcSocChat(body) {
+  const p = $("#aigc-soc");
+  const c = AS.chat;
+  body.innerHTML = `<div class="as-chat-head"><button class="btn btn-ghost" id="as-back" style="padding:2px 9px;font-size:12px">${ic("back", 13)}</button><b id="as-cname">…</b></div>
+    <div class="as-thread" id="as-thread"></div>
+    <div class="as-inputrow"><input class="inp" id="as-inp" placeholder="说点什么…"><button class="btn btn-ink" id="as-send">发送</button></div>`;
+  $("#as-back", body).onclick = () => { AS.cid = ""; AS.chat = null; aigcSocRender(); };
+  let thread = null;
+  try { thread = await apiGet(`/api/societies/${AS.sid}/chats/${AS.cid}`); } catch (e) { }
+  AS.chat = thread;
+  $("#as-cname", body).textContent = AS.cname || "";
+  const th = $("#as-thread", body);
+  const renderMsgs = () => {
+    if (!AS.chat) return;
+    th.innerHTML = (AS.chat.messages || []).map(m => {
+      const mine = m.role === "USER";
+      const txt = (m.segments || []).filter(s => s.type === "text").map(s => s.content).join("");
+      return `<div class="as-msg ${mine ? "me" : ""}">${esc(txt).slice(0, 1200) || "…"}</div>`;
+    }).join("") + `<div id="as-live"></div>`;
+    th.scrollTop = th.scrollHeight;
+  };
+  renderMsgs();
+  const send = async () => {
+    if (AS.streaming) return;
+    const inp = $("#as-inp", body);
+    const text = inp.value.trim(); if (!text) return;
+    AS.streaming = true;
+    $("#as-send", body).disabled = true;
+    inp.value = "";
+    const live = () => $("#as-live", body);
+    if (live()) live().innerHTML = `<div class="as-msg me">${esc(text)}</div><div class="as-msg"><span class="typing-dots"><span></span><span></span><span></span></span></div>`;
+    th.scrollTop = th.scrollHeight;
+    try {
+      await ssePost(`/api/societies/${AS.sid}/chat/${AS.cid}/send`, { text, attachment: "" }, ev => {
+        if (ev.type === "delta" && live()) { live().innerHTML = `<div class="as-msg me">${esc(text)}</div><div class="as-msg">${esc(ev.buffer || "").slice(0, 1200)}</div>`; th.scrollTop = th.scrollHeight; }
+        if (ev.type === "failed") toast(ev.error, true);
+      });
+      try { AS.chat = await apiGet(`/api/societies/${AS.sid}/chats/${AS.cid}`); } catch (e) { }
+      renderMsgs();
+    } catch (e) { toast(e.message, true); renderMsgs(); }
+    AS.streaming = false;
+    const s2 = $("#as-send", body); if (s2) s2.disabled = false;
+  };
+  $("#as-send", body).onclick = send;
+  $("#as-inp", body).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); send(); } };
+}
+
+/* ── AIGC 接入配置（设置页）：本机三合一 + 三通道独立，检测 + 模型选择 ── */
+function aigcRenderConf() {
+  const box = $("#aigc-conf");
+  if (!box) return;
+  const st = S.settings;
+  const t = {
+    on: !!st.aigcTripleEnabled, base: st.aigcTripleBase || "", key: !!(st.aigcTripleKey || ""),
+    chat: st.aigcTripleChatModel || "", img: st.aigcTripleImageModel || "", vid: st.aigcTripleVideoModel || "",
+  };
+  const tModels = [t.chat && "对话 " + t.chat, t.img && "生图 " + t.img, t.vid && "生视频 " + t.vid]
+    .filter(Boolean).join(" · ") || "未选模型（用网关默认）";
+  const tripleHtml = `<div class="set-row" style="align-items:flex-start;flex-wrap:wrap;border-bottom:1px solid var(--outline-2);padding-bottom:10px;margin-bottom:10px">
+    <div class="info" style="min-width:150px"><b>本机三合一（ciyue）</b><span>一个地址供 对话/生图/生视频；请求全局排队，一次只跑一个</span></div>
+    <div style="flex:1;min-width:230px">
+      <div class="muted" style="font-size:11.5px">${t.on ? "<b style='color:var(--amber-deep)'>已启用</b>" : "未启用"} · ${esc(t.base || "未配置地址")}${t.key ? " · 已填 Key" : " · 未填 Key"} · ${esc(tModels)}</div>
+      <div class="muted" style="font-size:11.5px;margin-top:3px">启用后，下面三个通道缺的 地址/Key/模型 由三合一补齐；通道自己配置过的以自己为准。</div>
+      <div id="aigc-triple-out" class="aigc-err" style="display:none;margin-top:5px"></div></div>
+    <button class="btn btn-ghost" id="aigc-triple-edit">配置</button>
+    <button class="btn ${t.on ? "btn-ghost" : "btn-ink"}" id="aigc-triple-toggle">${t.on ? "停用" : "启用"}</button></div>`;
+  const ch = [
+    { k: "Chat", label: "对话（LLM）", hint: "OpenAI 兼容 /v1/chat/completions" },
+    { k: "Image", label: "生图", hint: "POST /api/t2i（sdxl 秒级 / qwen 旗舰）" },
+    { k: "Video", label: "生视频", hint: "POST /api/t2v（wan5b 快 / h3 旗舰带音频）" },
+  ];
+  box.innerHTML = tripleHtml + ch.map(c => {
+    const base = st["aigc" + c.k + "Base"] || "", model = st["aigc" + c.k + "Model"] || "";
+    const hasKey = !!(st["aigc" + c.k + "Key"] || "");
+    const useT = t.on && !base;
+    return `<div class="set-row" style="align-items:flex-start;flex-wrap:wrap">
+      <div class="info" style="min-width:150px"><b>${c.label}</b><span>${c.hint}</span></div>
+      <div style="flex:1;min-width:230px">
+        <div class="muted" style="font-size:11.5px">${esc(base || (useT ? "未单独配置 → 用三合一" : "未配置接入地址"))}${model ? " · 模型 " + esc(model) : ""}${hasKey ? " · 已填 Key" : (useT ? "" : " · 未填 Key")}</div>
+        <div id="aigc-probe-out-${c.k}" class="aigc-err" style="display:none;margin-top:5px"></div></div>
+      <button class="btn btn-ghost" id="aigc-edit-${c.k}">配置</button></div>`;
+  }).join("");
+}
+function aigcBindConf() {
+  ["Chat", "Image", "Video"].forEach(k => {
+    const btn = $("#aigc-edit-" + k);
+    if (btn) btn.onclick = () => aigcChannelModal(k);
+  });
+  const te = $("#aigc-triple-edit");
+  if (te) te.onclick = () => aigcTripleModal();
+  const tt = $("#aigc-triple-toggle");
+  if (tt) tt.onclick = async () => {
+    if (!S.settings.aigcTripleEnabled && !(S.settings.aigcTripleBase || "").trim()) {
+      toast("先点「配置」填好网关地址再启用", true); return;
+    }
+    try {
+      S.settings = await apiPut("/api/settings", { aigcTripleEnabled: !S.settings.aigcTripleEnabled });
+      window._settings = S.settings;
+      aigcRenderConf(); toast(S.settings.aigcTripleEnabled ? "本机三合一已启用" : "本机三合一已停用");
+    } catch (e) { toast(e.message, true); }
+  };
+}
+function aigcTripleModal() {
+  const st = S.settings;
+  const mask = openModal(`${modalHead("AIGC 接入 · 本机三合一（ciyue）")}
+    <div class="modal-body">
+      <div class="field"><label>网关地址（Base URL）</label><input class="inp" id="tp-base" value="${esc(st.aigcTripleBase || "")}" placeholder="本机默认 http://127.0.0.1:8600"></div>
+      <div class="field"><label>Key</label><input class="inp" id="tp-key" value="${esc(st.aigcTripleKey || "")}" placeholder="sk-cy-…（X-Key / Bearer 均可）"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+        <button class="btn btn-ghost" id="tp-probe">${ic("spark")} 检测（/api/state）</button>
+        <span id="tp-state" class="muted" style="font-size:12px"></span></div>
+      <div id="tp-out" class="aigc-err" style="display:none"></div>
+      <div class="field"><label>对话模型</label><select class="inp" id="tp-m-chat"><option value="">（用网关当前加载的）</option></select></div>
+      <div class="field"><label>生图模型</label><select class="inp" id="tp-m-image"><option value="">（用网关默认）</option></select></div>
+      <div class="field"><label>生视频模型</label><select class="inp" id="tp-m-video"><option value="">（用网关默认）</option></select></div>
+      <div class="muted">三种生成共享这一个网关，所有请求自动排队、一次只跑一个；排队状态会显示在画布节点上。</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="this.closest('.modal-mask').remove()">取消</button>
+      <button class="btn btn-ink" id="tp-save">保存</button></div>`);
+  const sels = { chat: $("#tp-m-chat", mask), image: $("#tp-m-image", mask), video: $("#tp-m-video", mask) };
+  const keyOf = { chat: "Chat", image: "Image", video: "Video" };
+  for (const k of Object.keys(sels)) {
+    const cur = st["aigcTriple" + keyOf[k] + "Model"] || "";
+    if (cur) sels[k].innerHTML += `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
+  }
+  $("#tp-probe", mask).onclick = async () => {
+    const base = $("#tp-base", mask).value.trim(), key = $("#tp-key", mask).value.trim();
+    const stateEl = $("#tp-state", mask), outEl = $("#tp-out", mask);
+    if (!base) { outEl.style.display = "block"; outEl.textContent = "接入地址为空"; return; }
+    stateEl.innerHTML = '<span class="spin"></span> 检测中…'; outEl.style.display = "none";
+    try {
+      const r = await apiPost("/api/aigc/triple-probe", { baseUrl: base, apiKey: key });
+      stateEl.textContent = "";
+      if (!r.ok) { outEl.style.display = "block"; outEl.textContent = r.error || "检测失败"; return; }
+      outEl.style.display = "block"; outEl.style.color = "var(--text-2)"; outEl.className = "muted";
+      outEl.textContent = `✓ ${r.serviceType} · 对话 ${r.chat.length} / 生图 ${r.image.length} / 生视频 ${r.video.length} 个模型${r.error ? " · ⚠ " + r.error : ""}`;
+      const fill = (sel, list, cur) => {
+        sel.innerHTML = `<option value="">（用网关默认）</option>` +
+          list.map(m => `<option value="${esc(m)}" ${m === cur ? "selected" : ""}>${esc(m)}</option>`).join("");
+      };
+      fill(sels.chat, r.chat, st.aigcTripleChatModel || "");
+      fill(sels.image, r.image, st.aigcTripleImageModel || "");
+      fill(sels.video, r.video, st.aigcTripleVideoModel || "");
+    } catch (e) { stateEl.textContent = ""; outEl.style.display = "block"; outEl.textContent = e.message; }
+  };
+  $("#tp-save", mask).onclick = async () => {
+    try {
+      S.settings = await apiPut("/api/settings", {
+        aigcTripleBase: $("#tp-base", mask).value.trim(),
+        aigcTripleKey: $("#tp-key", mask).value.trim(),
+        aigcTripleChatModel: sels.chat.value,
+        aigcTripleImageModel: sels.image.value,
+        aigcTripleVideoModel: sels.video.value,
+      });
+      window._settings = S.settings;
+      mask.remove(); aigcRenderConf(); toast("已保存本机三合一");
+    } catch (e) { toast(e.message, true); }
+  };
+}
+function aigcChannelModal(k) {
+  const st = S.settings;
+  const label = { Chat: "对话", Image: "生图", Video: "生视频" }[k];
+  const mask = openModal(`${modalHead("AIGC 接入 · " + label)}
+    <div class="modal-body">
+      <div class="field"><label>接入地址（Base URL）</label><input class="inp" id="ac-base" value="${esc(st["aigc" + k + "Base"] || "")}" placeholder="如 http://127.0.0.1:8600 或 https://…"></div>
+      <div class="field"><label>Key</label><input class="inp" id="ac-key" value="${esc(st["aigc" + k + "Key"] || "")}" placeholder="sk-…（Authorization: Bearer / X-Key 均可）"></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+        <button class="btn btn-ghost" id="ac-probe">${ic("spark")} 检测并列出可用模型</button>
+        <span id="ac-probe-state" class="muted" style="font-size:12px"></span></div>
+      <div id="ac-probe-out"></div>
+      <div class="field"><label>模型</label><select class="inp" id="ac-model"><option value="">（用服务端默认）</option></select>
+        <div class="muted" style="font-size:11.5px;margin-top:4px" id="ac-model-hint"></div></div>
+      <div class="muted">错误会直接显示在这里，不会静默失败。生图/生视频最长等待约 30 分钟。</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="this.closest('.modal-mask').remove()">取消</button>
+      <button class="btn btn-ink" id="ac-save">保存</button></div>`);
+  const modelsSel = $("#ac-model", mask);
+  modelsSel.innerHTML = `<option value="">（用服务端默认）</option>` +
+    (st["aigc" + k + "Model"] ? `<option value="${esc(st["aigc" + k + "Model"])}" selected>${esc(st["aigc" + k + "Model"])}</option>` : "");
+  $("#ac-probe", mask).onclick = async () => {
+    const base = $("#ac-base", mask).value.trim(), key = $("#ac-key", mask).value.trim();
+    const stateEl = $("#ac-probe-state", mask), outEl = $("#ac-probe-out", mask);
+    if (!base) { outEl.style.display = "block"; outEl.textContent = "接入地址为空"; return; }
+    stateEl.innerHTML = '<span class="spin"></span> 检测中…'; outEl.style.display = "none";
+    try {
+      const r = await apiPost("/api/aigc/probe", { kind: k.toLowerCase(), baseUrl: base, apiKey: key });
+      stateEl.textContent = "";
+      if (!r.ok) { outEl.style.display = "block"; outEl.textContent = r.error || "检测失败"; return; }
+      outEl.style.display = "block"; outEl.style.color = "var(--text-2)"; outEl.className = "muted"; outEl.style.display = "block";
+      outEl.textContent = `✓ ${r.serviceType || "已连通"} · ${r.models.length} 个可用模型${r.error ? " · ⚠ " + r.error : ""}`;
+      if (r.models.length) {
+        modelsSel.innerHTML = `<option value="">（用服务端默认）</option>` +
+          r.models.map(m => `<option value="${esc(m)}" ${m === st["aigc" + k + "Model"] ? "selected" : ""}>${esc(m)}</option>`).join("");
+        $("#ac-model-hint", mask).textContent = "检测到 " + r.models.length + " 个模型，已生成下拉列表";
+      } else {
+        $("#ac-model-hint", mask).textContent = "未列出模型 —— 留空将使用服务端当前加载的默认模型";
+      }
+    } catch (e) { stateEl.textContent = ""; outEl.style.display = "block"; outEl.textContent = e.message; }
+  };
+  $("#ac-save", mask).onclick = async () => {
+    try {
+      const body = {};
+      body["aigc" + k + "Base"] = $("#ac-base", mask).value.trim();
+      body["aigc" + k + "Key"] = $("#ac-key", mask).value.trim();
+      body["aigc" + k + "Model"] = modelsSel.value;
+      S.settings = await apiPut("/api/settings", body); window._settings = S.settings;
+      mask.remove(); aigcRenderConf(); toast("已保存 " + label + " 接入");
+    } catch (e) { toast(e.message, true); }
+  };
 }
 
 boot();
