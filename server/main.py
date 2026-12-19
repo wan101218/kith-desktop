@@ -1181,11 +1181,13 @@ class Handler(BaseHTTPRequestHandler):
         if not ep["label"]:
             ep["label"] = ep["vendor"]
         self.settings.upsert_endpoint(ep)
+        llm.invalidate_endpoint_models_cache(ep["id"])  # 接入点被编辑 → 模型列表缓存作废
         return self._send_json({"endpoint": ep, "settings": self.settings.state})
 
     def _delete_endpoint(self):
         body = self._read_json()
         self.settings.remove_endpoint(str(body.get("id") or ""))
+        llm.invalidate_endpoint_models_cache(str(body.get("id") or ""))
         return self._send_json({"settings": self.settings.state})
 
     def _delete_saved_model(self):

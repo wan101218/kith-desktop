@@ -512,7 +512,7 @@ function ModelPicker(onPick, preEndpoint) {
         ${vendorTile(m.vendor, 34)}
         <div style="min-width:0"><div class="n">${esc(m.name)} ${m.isFree ? '<span class="chip teal">免费</span>' : ""} ${m.supportsVision ? '<span class="chip violet">看图</span>' : ""}</div>
         <div class="d">${esc(m.id)} · ${fmtCtx(m.contextLength)}</div></div>
-        <div class="price">${priceStr(m)}</div></div>`).join("") || '<div class="empty-note">没有匹配的模型</div>';
+        <div class="price">${priceStr(m)}</div></div>`).join("") || '<div class="empty-note">目录里没有匹配的模型 —— 自定义/本地接入点可直接在下方「手动指定模型 ID」填写后点「使用此模型」</div>';
     $$("#mp-list .model-row", body).forEach(row => row.onclick = () => {
       if (!endpointId) { toast("请先在上方选择或添加一个接入点（API Key），否则模型无法调用", true); return; }
       mask.remove();
@@ -556,7 +556,11 @@ function ModelPicker(onPick, preEndpoint) {
         <span class="chip click ${q.free ? "on" : ""}" data-f="free">免费</span>
         <span class="chip click ${q.vision ? "on" : ""}" data-f="vision">看图</span>
         <span class="chip click ${q.text ? "on" : ""}" data-f="text">纯文本</span>
-      </div><div id="mp-list"><div class="empty-note">${SPIN}正在加载模型目录…</div></div>`;
+      </div><div id="mp-list"><div class="empty-note">${SPIN}正在加载模型目录…</div></div>
+      <div class="field" style="margin-top:14px;padding-top:10px;border-top:1px dashed #3a4050"><label>手动指定模型 ID<span class="muted">（自定义 / 本地接入点没有在线目录时用这个）</span></label>
+        <div style="display:flex;gap:8px"><input class="inp" id="mp-manual" placeholder="直接填模型 ID，如 qwen35-27b-q3" style="flex:1;min-width:130px"><button class="btn btn-ghost" id="mp-manual-save" style="white-space:nowrap">保存并使用</button><button class="btn btn-ink" id="mp-manual-ok" style="white-space:nowrap">使用此模型</button></div>
+        <div class="hint" id="mp-cur-ep" style="margin-top:4px"></div>
+        <div class="hint">「保存并使用」会把模型记入上方「已保存的常用配置」，下次一键选用</div></div>`;
     $("#mp-saved", body).innerHTML = saved.map((m, i) => {
       const e = (S.settings.endpoints || []).find(x => x.id === m.endpointId);
       if (!e) return "";
@@ -572,6 +576,28 @@ function ModelPicker(onPick, preEndpoint) {
     $$("[data-f]", body).forEach(c => c.onclick = () => { q[c.dataset.f] = !q[c.dataset.f]; render(); });
     $("#mp-sort", body).onchange = e => { q.sort = e.target.value; renderList(); };
     $("#mp-kw", body).oninput = debounce(e => { q.kw = e.target.value; renderList(); }, 300);
+    const curEp = eps().find(x => x.id === endpointId);
+    const curEl = $("#mp-cur-ep", body);
+    if (curEl) curEl.textContent = "当前接入点：" + (curEp ? (curEp.label || curEp.vendor || "?") + " ｜ " + (curEp.baseUrl || "") : "未选择 —— 先在上方点选一个接入点");
+    const pickManual = async (save) => {
+      const mid = ($("#mp-manual", body).value || "").trim();
+      if (!endpointId) { toast("请先在上方选择一个接入点", true); return; }
+      if (!mid) { toast("先填写模型 ID", true); return; }
+      if (save) {
+        const list = (S.settings.savedModels || []).filter(m => !(m.endpointId === endpointId && m.modelId === mid));
+        list.unshift({ endpointId, modelId: mid, label: mid, vendor: vendorOfEndpoint() });
+        try {
+          S.settings = await apiPut("/api/settings", { savedModels: list });
+          toast("已保存到常用配置");
+        } catch (e) { toast(e.message, true); return; }
+      }
+      mask.remove();
+      onPick({ endpointId, modelId: mid, label: mid, vendor: vendorOfEndpoint() });
+    };
+    const manualOk = $("#mp-manual-ok", body);
+    if (manualOk) manualOk.onclick = () => pickManual(false);
+    const manualSave = $("#mp-manual-save", body);
+    if (manualSave) manualSave.onclick = () => pickManual(true);
     renderList();
     renderKnownModels();
   }

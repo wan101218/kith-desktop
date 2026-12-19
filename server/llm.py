@@ -64,6 +64,14 @@ def friendly_error(e) -> str:
 _ENDPOINT_MODELS_CACHE = {}  # endpointId -> [裸名, ...] | None（拉取失败不缓存）
 
 
+def invalidate_endpoint_models_cache(endpoint_id=None):
+    """接入点被编辑/删除后调用：清掉按 id 缓存的模型列表，防止旧列表误拒新模型。"""
+    if endpoint_id is None:
+        _ENDPOINT_MODELS_CACHE.clear()
+    else:
+        _ENDPOINT_MODELS_CACHE.pop(endpoint_id, None)
+
+
 def wire_model_id(endpoint, model_id):
     """目录里的 id 带厂商前缀（deepseek/deepseek-v4），非 OpenRouter 的接入点
     在线上要用裸名 —— OpenRouter 保留全名。"""
