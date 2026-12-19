@@ -18,7 +18,7 @@ import shutil
 from kcore import new_id, now_ms, safe_file_name
 
 ARCHIVE_SCHEMA = "kith.society/1"
-APP_VERSION = "Kith Desktop 0.1.0"
+APP_VERSION = "Kith Desktop 1.0.0"
 # 旁白叙述会话的固定 id（与安卓端 SocietyViewModel.NARRATOR_THREAD 一致）。
 # 存档导入重映射人物 id 时，这条特殊会话必须原样保留。
 NARRATOR_THREAD = "__narrator__"

@@ -33,7 +33,7 @@ from settings import AppSettings  # noqa: E402
 from store import (ORIENTATION_META, RELATION_KINDS, SocietyStore,  # noqa: E402
                    to_character, to_relation, to_society)
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "1.0.0"
 
 # 路径解析（兼容三种运行形态）：
 #   1. 开发态  python server/main.py           → 一切相对项目根

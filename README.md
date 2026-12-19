@@ -2,7 +2,7 @@
 
 [![安卓端](https://img.shields.io/badge/安卓端-kith--android-2f81f7)](https://github.com/wan101218/kith-android)
 [![平台](https://img.shields.io/badge/platform-Windows%20x64-0078d6)](https://github.com/wan101218/kith-desktop)
-[![版本](https://img.shields.io/badge/version-1.2026.906.917-amber)](https://github.com/wan101218/kith-desktop/releases)
+[![版本](https://img.shields.io/badge/version-1.0.0-amber)](https://github.com/wan101218/kith-desktop/releases)
 [![许可](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 造一个社会，看它自己活起来。
@@ -37,7 +37,7 @@
 
 ## 装上就能用
 
-从 Releases 下载 `Kith-Setup-0.2.0.exe`（约 120 MB），双击，安装路径可以自己选。装完桌面有快捷方式，打开就是原生窗口：没有地址栏，任务栏上是 Kith 自己的图标。
+从 Releases 下载 `Kith-Setup-1.0.0.exe`（约 120 MB），双击，安装路径可以自己选。装完桌面有快捷方式，打开就是原生窗口：没有地址栏，任务栏上是 Kith 自己的图标。
 
 装好之后还差一步——配 API Key，见下一节。
 

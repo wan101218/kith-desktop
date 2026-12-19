@@ -5,6 +5,7 @@ installer/node_modules/
 installer/package-lock.json
 build_install/
 build_tmp/
+releases/
 
 # installer/ 下只留源码，资源由 tools/prepare_installer.py 复制进去
 installer/kith-server.exe
