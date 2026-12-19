@@ -22,6 +22,7 @@ import chat_protocol  # noqa: E402
 import aigc as aigc_mod  # noqa: E402
 import engine  # noqa: E402
 import guard as guard_mod  # noqa: E402
+import llm  # noqa: E402
 import importer as importer_mod  # noqa: E402
 import stickers as stickers_mod  # noqa: E402
 import templates as templates_mod  # noqa: E402
